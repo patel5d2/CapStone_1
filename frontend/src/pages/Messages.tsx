@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useUser } from '@clerk/clerk-react'
-import { MessageCircle, Send, ArrowLeft, Ban, Flag, Plus, Tag } from 'lucide-react'
+import { MessageCircle, Send, ArrowLeft, Ban, Flag, Plus, Tag, SquarePen, Trash2, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useToast } from '../components/ui/Toast'
 import { Modal } from '../components/ui/Modal'
@@ -21,6 +21,7 @@ export default function Messages() {
   const [recipient, setRecipient] = useState('')
   const [blockedOpen, setBlockedOpen] = useState(false)
   const [blocked, setBlocked] = useState<string[]>([])
+  const [isEditing, setIsEditing] = useState(false)
   const threadRef = useRef<HTMLDivElement>(null)
 
 /**
@@ -46,6 +47,17 @@ export default function Messages() {
     }
   }, [])
 
+  /**
+   * Fetches the messages for a specific conversation and loads them into component state.
+   *
+   * Behavior:
+   * - Performs a GET request to `/api/messages/conversations/{conversationId}/messages` and expects an array of ChatMessage objects.
+   * - Stores the returned array in the `messages` state via `setMessages`.
+   * - Errors are treated as transient and swallowed (the poll/retry will attempt again).
+   *
+   * @param {number} conversationId - The ID of the conversation whose messages should be loaded.
+   * @returns {Promise<void>} Resolves once the messages state has been updated or the request has failed.
+   */
   const loadMessages = useCallback(async (conversationId: number) => {
     try {
       setMessages(await api.get<ChatMessage[]>(`/api/messages/conversations/${conversationId}/messages`))
@@ -191,6 +203,20 @@ export default function Messages() {
     }
   }
 
+  function editMessageInbox(){
+    // If new state does depend on previous state, you pass a callback function to
+    // the setter function. React automatically passes the current state value as the 
+    // first argument to that callback. You can give that parameter any name you want
+    setIsEditing((previousIsEditing) => !previousIsEditing)
+    console.log("You have pressed the Edit Button!")
+    if(isEditing){
+      //Boxes appear next to every message thread for me to select on which message threads / conversations to delete. 
+      console.log("Editing Mode On? " + isEditing)
+    }else{
+      //Boxes disappear 
+    }
+  }
+
   if (loading) return <Spinner label="Loading your inbox…" />
 
   return (
@@ -210,6 +236,9 @@ export default function Messages() {
               </button>
               <button className="btn-secondary btn-sm" onClick={() => setNewChatOpen(true)}>
                 <Plus className="h-3.5 w-3.5" /> New
+              </button>
+              <button className="btn-secondary btn-sm" onClick={editMessageInbox}>
+                <SquarePen className='h-3.5 w-3.5'/> Edit
               </button>
             </div>
           </div>

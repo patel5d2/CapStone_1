@@ -72,7 +72,9 @@ FROM (VALUES
     ('Victoria', 'Green', 'Cheviot', 'OH', 'Mount St. Joseph University', 'Sophomore', 'Music Education', 'victoria.green@msj.edu', 'https://instagram.com/victoriagreen'),
     ('Alexander', 'Adams', 'Madeira', 'OH', 'Cincinnati Christian University', 'Freshman', 'Biblical Studies', 'alexander.adams@ccuniversity.edu', NULL),
     ('Hannah', 'Baker', 'Kenwood', 'OH', 'Cincinnati Christian University', 'Junior', 'Ministry', 'hannah.baker@ccuniversity.edu', 'https://twitter.com/hannahbaker'),
-    ('Zachary', 'Nelson', 'Montgomery', 'OH', 'Cincinnati Christian University', 'Senior', 'Youth Ministry', 'zachary.nelson@ccuniversity.edu', 'https://linkedin.com/in/zacharynelson')
+    ('Zachary', 'Nelson', 'Montgomery', 'OH', 'Cincinnati Christian University', 'Senior', 'Youth Ministry', 'zachary.nelson@ccuniversity.edu', 'https://linkedin.com/in/zacharynelson'),
+    ('Jon', 'Soriano Sanjuan', 'Cincinnati', 'OH', 'University of Cincinnati', 'Senior', 'IT', 'jonathan.s.sanjuan@outlook.com', null)
+
 ) AS v (first_name, last_name, resident_city, resident_state, university_name,
         grade, major, email, social_media_link)
 JOIN university u ON u.name = v.university_name;
@@ -81,3 +83,27 @@ JOIN university u ON u.name = v.university_name;
 -- invariant so a seeded email is not treated as an unclaimed profile.
 INSERT INTO app_user (role, email)
 SELECT 'USER', s.email FROM student s;
+
+
+--IN-MEMORY DATA ONLY BELOW THIS LINE, NOT TO BE USED IN DEV OR PROD.
+--BELOW THIS LINE DOES NOT REFLECT VERSIONS IN THE DATABASE.
+
+INSERT INTO conversation (type, listing_id, created_at)
+VALUES ('DIRECT', NULL, '2026-08-01 00:00:00');
+
+INSERT INTO conversation_participant (conversation_id,user_email,user_subject,unread_count,last_read_at)
+VALUES (1, 'sarah.johnson@mail.uc.edu', NULL, 0, NULL),
+       (1, 'jonathan.s.sanjuan@outlook.com', NULL, 1, NULL);
+
+INSERT INTO message (conversation_id,sender_email,content,image_url,created_at,sender_subject)
+VALUES (1,'sarah.johnson@mail.uc.edu','Hello, dude this is Sarah!',NULL,'2026-08-01 00:00:00',NULL);
+
+INSERT INTO conversation (type, listing_id, created_at)
+VALUES ('DIRECT', NULL, '2026-08-02 00:00:00');
+
+INSERT INTO conversation_participant (conversation_id,user_email,user_subject,unread_count,last_read_at)
+VALUES (2, 'michael.chen@mail.uc.edu', NULL, 0, NULL),
+       (2, 'jonathan.s.sanjuan@outlook.com', NULL, 1, NULL);
+
+INSERT INTO message (conversation_id,sender_email,content,image_url,created_at,sender_subject)
+VALUES (2,'michael.chen@mail.uc.edu','Hey man, it''s Michael! Let me know if you want to study together.',NULL,'2026-08-02 00:00:00',NULL);
