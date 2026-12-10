@@ -35,4 +35,10 @@ public class ConversationParticipant {
     private int unreadCount = 0;
 
     private Instant lastReadAt;
+
+    @Column(name = "soft_deleted_at", nullable = true)
+    private Instant softDeletedAt;
+
+    @Column(name = "soft_deleted", nullable = true)
+    private Boolean softDeleted;
 }

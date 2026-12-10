@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -189,6 +190,22 @@ public class MessagingService {
         return ownBlocks(blocker).stream()
                 .map(BlockedUser::getBlockedEmail)
                 .collect(Collectors.toList());
+    }
+
+    public List<ConversationParticipant> softDeleteConversation(Set<Long> ids, String currentUser) {
+        //Search for the Conversation Participant rows we are looking for by Conversation Id
+        List<ConversationParticipant> outdatedConversationParticipantInfo = participantRepository.findConversationParticipantByConversationId(ids, currentUser);
+        //If the Conversation Participant row is not found, it means that the Conversation does not exist
+        if(outdatedConversationParticipantInfo.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation ID(s) "  + ids + " not found");
+        }
+        //Loop through each Conversation Participant row and set the soft deleted flag to true and the soft deleted time to now
+        for (ConversationParticipant conversationParticipant : outdatedConversationParticipantInfo) {
+            conversationParticipant.setSoftDeleted(true);
+            conversationParticipant.setSoftDeletedAt(Instant.now());
+        }
+        //Save the updated Conversation Participant rows
+        return participantRepository.saveAll(outdatedConversationParticipantInfo);
     }
 
     /** Whether {@code blocker} has blocked {@code target}, compared on subjects where known. */

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Set;
 
 public interface ConversationParticipantRepository extends JpaRepository<ConversationParticipant, Long> {
 
@@ -37,4 +38,7 @@ public interface ConversationParticipantRepository extends JpaRepository<Convers
                                 AND other.user_subject = :subject)
             """)
     int claim(@Param("email") String email, @Param("subject") String subject);
+
+    @Query("select p from ConversationParticipant p where p.conversationId in :conversationIds and p.userEmail = lower(:currentUser)")
+    List<ConversationParticipant> findConversationParticipantByConversationId(@Param("conversationIds") Set<Long> ids, @Param("currentUser") String currentUser);
 }

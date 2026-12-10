@@ -140,6 +140,8 @@ CREATE TABLE conversation_participant (
     user_subject    varchar(255),
     unread_count    integer      NOT NULL,
     last_read_at    timestamp(6) with time zone,
+    soft_deleted_at timestamp(6) with time zone,
+    soft_deleted boolean,
     CONSTRAINT uk_conversation_participant UNIQUE (conversation_id, user_email)
 );
 

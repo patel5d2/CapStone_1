@@ -8,7 +8,7 @@ spring:
     # Tests always use H2 (src/test/resources/application.properties); so do the Playwright
     # run and the CI container check (SPRING_PROFILES_ACTIVE=default). The deployed backend
     # runs 'prod', whose database comes from GitHub secrets (application-prod.yml).
-    default: dev
+    default: default
 
   servlet:
     multipart:
@@ -98,3 +98,26 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+
+---
+# ── LOCAL ONLY: two-factor bypass for the 'default' profile ──
+# This document applies only when the 'default' profile is active (the throwaway
+# in-memory H2 setup used for local development, tests, Playwright and the CI container
+# check). It turns OFF the Clerk second-factor requirement (the 'fva' claim check), so
+# tokens minted through the Clerk Backend API, such as the Postman pre-request script,
+# are accepted without completing MFA.
+#
+# Every other profile ('dev', 'prod', and any future one) skips this document and keeps
+# the base setting above (require-two-factor: true). To test the MFA path on 'default',
+# set CAMPUSBRIDGE_AUTH_REQUIRE_TWO_FACTOR=true in the run configuration.
+#
+# Never run a deployed or shared environment on the 'default' profile, and keep the
+# frontend flag in step: set VITE_REQUIRE_TWO_FACTOR=false in frontend/.env when using
+# the React app against this profile.
+spring:
+  config:
+    activate:
+      on-profile: default
+campusbridge:
+  auth:
+    require-two-factor: ${CAMPUSBRIDGE_AUTH_REQUIRE_TWO_FACTOR:false}

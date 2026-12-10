@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useUser } from '@clerk/clerk-react'
-import { MessageCircle, Send, ArrowLeft, Ban, Flag, Plus, Tag, SquarePen, Trash2, X } from 'lucide-react'
+import { MessageCircle, Send, ArrowLeft, Ban, Flag, Plus, Tag, SquarePen, Trash2} from 'lucide-react'
 import { api } from '../lib/api'
 import { useToast } from '../components/ui/Toast'
 import { Modal } from '../components/ui/Modal'
@@ -22,7 +22,9 @@ export default function Messages() {
   const [blockedOpen, setBlockedOpen] = useState(false)
   const [blocked, setBlocked] = useState<string[]>([])
   const [isEditing, setIsEditing] = useState(false)
+  const [selectedConversationIds, setSelectedConversationIds] = useState<Set<number>>(new Set())
   const threadRef = useRef<HTMLDivElement>(null)
+  const softDeleteConversationIds = useRef<Set<number>>(new Set())
 
 /**
  * Fetches the current user's message conversations from the server and loads them into component state.
@@ -204,16 +206,15 @@ export default function Messages() {
   }
 
   function editMessageInbox(){
-    // If new state does depend on previous state, you pass a callback function to
-    // the setter function. React automatically passes the current state value as the 
-    // first argument to that callback. You can give that parameter any name you want
-    setIsEditing((previousIsEditing) => !previousIsEditing)
-    console.log("You have pressed the Edit Button!")
-    if(isEditing){
-      //Boxes appear next to every message thread for me to select on which message threads / conversations to delete. 
-      console.log("Editing Mode On? " + isEditing)
-    }else{
-      //Boxes disappear 
+    const nextIsEditing = !isEditing
+    setIsEditing(nextIsEditing)
+    if (!nextIsEditing) setSelectedConversationIds(new Set())
+  }
+
+  function softDeletedForUser(conversationIds: Set<number>) {
+    softDeleteConversationIds.current = conversationIds
+    for(const id of softDeleteConversationIds.current){
+      console.log(id)
     }
   }
 
@@ -240,6 +241,17 @@ export default function Messages() {
               <button className="btn-secondary btn-sm" onClick={editMessageInbox}>
                 <SquarePen className='h-3.5 w-3.5'/> Edit
               </button>
+              {isEditing && (
+                <button
+                  className="btn-secondary btn-sm"
+                  onClick={() => softDeletedForUser(new Set(selectedConversationIds))}
+                  disabled={selectedConversationIds.size === 0}
+                  aria-label="Delete selected conversations"
+                  title="Delete selected conversations"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -249,44 +261,65 @@ export default function Messages() {
             </div>
           ) : (
             conversations.map((conversation) => (
-              <button
-                key={conversation.id}
-                onClick={() => openConversation(conversation.id)}
-                className={`flex w-full flex-col gap-1 border-b border-[var(--color-border)] px-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-muted)] ${
-                  conversation.id === activeId ? 'bg-primary-50 dark:bg-primary-900/30' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold">{partnerNameOf(conversation)}</span>
-                  <time
-                    className="shrink-0 text-[11px] text-[var(--color-ink-faint)]"
-                    dateTime={conversation.lastMessageAt ?? conversation.createdAt}
-                  >
-                    {inboxTime(conversation.lastMessageAt ?? conversation.createdAt)}
-                  </time>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`flex min-w-0 items-center gap-1 text-xs ${
-                      unreadOf(conversation) > 0
-                        ? 'font-semibold text-[var(--color-ink)]'
-                        : 'text-[var(--color-ink-faint)]'
-                    }`}
-                  >
-                    {conversation.type === 'MARKETPLACE' && <Tag className="h-3 w-3 shrink-0" aria-label="Listing chat" />}
-                    <span className="truncate">
-                      {conversation.lastMessage == null
-                        ? conversation.type === 'MARKETPLACE' ? 'Listing chat' : 'No messages yet'
-                        : `${conversation.lastMessageSenderEmail?.toLowerCase() === myEmail ? 'You: ' : ''}${conversation.lastMessage}`}
+              <div key={conversation.id} className="flex items-center">
+                {isEditing && (
+                  <input
+                    type="checkbox"
+                    className="ml-4 h-4 w-4 shrink-0"
+                    aria-label={`Select conversation with ${partnerNameOf(conversation)}`}
+                    checked={selectedConversationIds.has(conversation.id)}
+                    onChange={(event) => {
+                      const isChecked = event.currentTarget.checked
+                      setSelectedConversationIds((previousSelected) => {
+                        const nextSelected = new Set(previousSelected)
+                        if (isChecked) {
+                          nextSelected.add(conversation.id)
+                        } else {
+                          nextSelected.delete(conversation.id)
+                        }
+                        return nextSelected
+                      })
+                    }}
+                  />
+                )}
+                <button
+                  onClick={() => openConversation(conversation.id)}
+                  className={`flex min-w-0 flex-1 flex-col gap-1 border-b border-[var(--color-border)] px-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-muted)] ${
+                    conversation.id === activeId ? 'bg-primary-50 dark:bg-primary-900/30' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-semibold">{partnerNameOf(conversation)}</span>
+                    <time
+                      className="shrink-0 text-[11px] text-[var(--color-ink-faint)]"
+                      dateTime={conversation.lastMessageAt ?? conversation.createdAt}
+                    >
+                      {inboxTime(conversation.lastMessageAt ?? conversation.createdAt)}
+                    </time>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`flex min-w-0 items-center gap-1 text-xs ${
+                        unreadOf(conversation) > 0
+                          ? 'font-semibold text-[var(--color-ink)]'
+                          : 'text-[var(--color-ink-faint)]'
+                      }`}
+                    >
+                      {conversation.type === 'MARKETPLACE' && <Tag className="h-3 w-3 shrink-0" aria-label="Listing chat" />}
+                      <span className="truncate">
+                        {conversation.lastMessage == null
+                          ? conversation.type === 'MARKETPLACE' ? 'Listing chat' : 'No messages yet'
+                          : `${conversation.lastMessageSenderEmail?.toLowerCase() === myEmail ? 'You: ' : ''}${conversation.lastMessage}`}
+                      </span>
                     </span>
-                  </span>
-                  {unreadOf(conversation) > 0 && (
-                    <span className="shrink-0 rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                      {unreadOf(conversation)}
-                    </span>
-                  )}
-                </div>
-              </button>
+                    {unreadOf(conversation) > 0 && (
+                      <span className="shrink-0 rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                        {unreadOf(conversation)}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              </div>
             ))
           )}
         </aside>
