@@ -39,10 +39,10 @@ class EnterpriseDevGroupProjectApplicationTests {
     @Test
     void dataSqlSeedsSchoolsAndDemoProfilesWithoutLocalCredentials() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM university", Integer.class)).isEqualTo(8);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM student", Integer.class)).isEqualTo(33);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student", Integer.class)).isEqualTo(34);
         assertThat(jdbc.queryForObject("SELECT count(DISTINCT university_id) FROM student", Integer.class))
                 .isEqualTo(8);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM app_user", Integer.class)).isEqualTo(33);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app_user", Integer.class)).isEqualTo(34);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM app_user WHERE password IS NOT NULL", Integer.class))
                 .isZero();
     }

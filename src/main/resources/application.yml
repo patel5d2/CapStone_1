@@ -100,7 +100,7 @@ management:
         http.server.requests: true
 
 ---
-# ── LOCAL ONLY: two-factor bypass for the 'default' profile ──
+# ── LOCAL ONLY: two-factor bypass for the 'default' profile so the Postman tests work ──
 # This document applies only when the 'default' profile is active (the throwaway
 # in-memory H2 setup used for local development, tests, Playwright and the CI container
 # check). It turns OFF the Clerk second-factor requirement (the 'fva' claim check), so

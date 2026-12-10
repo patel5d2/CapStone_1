@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -302,6 +303,23 @@ class MessagingIdentityTest {
         assertThat(inbox.get(0).getLastMessage()).isEqualTo("latest");
         assertThat(inbox.get(0).getLastMessageSenderEmail()).isEqualTo("alice.inbox@school.edu");
         assertThat(inbox.get(0).getLastMessageAt()).isAfterOrEqualTo(inbox.get(1).getLastMessageAt());
+    }
+
+    @Test
+    @DisplayName("soft-deleting a conversation hides it only from the caller's inbox")
+    void softDeletedConversationIsHiddenFromOnlyTheCaller() {
+        Party alice = identity.caller(token("user_alice_soft_delete", "alice.soft-delete@school.edu"));
+        Party bob = identity.caller(token("user_bob_soft_delete", "bob.soft-delete@school.edu"));
+        ensureStudentProfile(bob.email(), "Bob", "Soft Delete");
+        jdbc.update("UPDATE student SET clerk_user_id = ? WHERE email = ?", bob.subject(), bob.email());
+        ConversationResponse conversation = direct(alice, bob.email());
+
+        messaging.softDeleteConversation(Set.of(conversation.getId()), alice.email());
+
+        assertThat(messaging.listConversations(alice)).isEmpty();
+        assertThat(messaging.listConversations(bob))
+                .extracting(ConversationResponse::getId)
+                .containsExactly(conversation.getId());
     }
 
     @Test

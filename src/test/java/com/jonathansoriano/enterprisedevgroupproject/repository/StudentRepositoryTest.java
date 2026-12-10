@@ -50,7 +50,7 @@ class StudentRepositoryTest {
         //Act
         List<StudentDto> actualList = studentRepository.find(request);
         // The real V3 migration seeds 33 demo students.
-        assertEquals(33, actualList.size());
+        assertEquals(34, actualList.size());
     }
 
     @Test
@@ -94,7 +94,7 @@ class StudentRepositoryTest {
                 Arguments.of("James", 1), //Normal Case
                 Arguments.of("james", 1), // Lowercase Case
                 Arguments.of("JAMES", 1), // Uppercase Case
-                Arguments.of("J", 4) // Partial Case
+                Arguments.of("J", 5) // Partial Case
 
         );
     }
@@ -148,7 +148,7 @@ class StudentRepositoryTest {
                 Arguments.of("Covington", 1), //Normal Case
                 Arguments.of("covington", 1), // Lowercase Case
                 Arguments.of("COVINGTON", 1), // Uppercase Case
-                Arguments.of("c", 11) // Partial Case
+                Arguments.of("c", 12) // Partial Case
 
         );
     }
@@ -162,7 +162,7 @@ class StudentRepositoryTest {
         //Act
         List<StudentDto> actualList = studentRepository.find(request);
         //Assert
-        assertEquals(25, actualList.size());
+        assertEquals(26, actualList.size());
     }
 
     @ParameterizedTest
@@ -187,7 +187,7 @@ class StudentRepositoryTest {
                 Arguments.of("Northern Kentucky University", 4), //Normal Case
                 Arguments.of("northern kentucky university", 4), // Lowercase Case
                 Arguments.of("NORTHERN KENTUCKY UNIVERSITY", 4), // Uppercase Case
-                Arguments.of("n", 33) // Partial Case
+                Arguments.of("n", 34) // Partial Case
 
         );
     }
@@ -201,7 +201,7 @@ class StudentRepositoryTest {
         //Act
         List<StudentDto> actualList = studentRepository.find(request);
         //Assert
-        assertEquals(8, actualList.size());
+        assertEquals(9, actualList.size());
 
     }
 
