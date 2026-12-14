@@ -110,7 +110,6 @@ export default function Marketplace() {
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState<ListingRequest>(EMPTY_FORM)
   const [photoFiles, setPhotoFiles] = useState<File[]>([])
-  const [photoPreviews, setPhotoPreviews] = useState<string[]>([])
   const [stagedPhotoIds, setStagedPhotoIds] = useState<string[]>([])
   const [existingPhotos, setExistingPhotos] = useState<ListingImage[]>([])
   const [saving, setSaving] = useState(false)
@@ -189,15 +188,6 @@ export default function Marketplace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view])
 
-  // Revoke each set of preview URLs when it is replaced or the page unmounts.
-  useEffect(() => {
-    return () => {
-      photoPreviews.forEach((preview) => URL.revokeObjectURL(preview))
-    }
-  }, [photoPreviews])
-
-  // Keep keyboard focus inside the gallery and restore it to the thumbnail
-  // that opened the gallery when the dialog closes.
   useEffect(() => {
     if (galleryPhotos.length === 0) return
 
@@ -255,13 +245,7 @@ export default function Marketplace() {
     }
   }, [galleryPhotos.length, closeGallery, previousPhoto, nextPhoto])
 
-  const clearPhotoPreviews = () => {
-    // The photoPreviews effect revokes the previous URLs after this state update.
-    setPhotoPreviews([])
-  }
-
   const closeForm = useCallback(() => {
-    clearPhotoPreviews()
     setCreateOpen(false)
     setEditingId(null)
     setForm(EMPTY_FORM)
@@ -272,7 +256,6 @@ export default function Marketplace() {
   }, [])
 
   const openCreate = () => {
-    clearPhotoPreviews()
     setEditingId(null)
     setForm(EMPTY_FORM)
     setPhotoFiles([])
@@ -287,8 +270,6 @@ export default function Marketplace() {
       const fresh = await api.get<Listing>(
           `/api/marketplace/listings/${listing.id}`,
       )
-
-      clearPhotoPreviews()
 
       setForm({
         title: fresh.title,
@@ -349,10 +330,8 @@ export default function Marketplace() {
 
     // Selecting another batch replaces the previous pending batch.
     // Any previously staged IDs are left for the backend cleanup job.
-    clearPhotoPreviews()
     setPhotoFiles(files)
     setStagedPhotoIds([])
-    setPhotoPreviews(files.map((file) => URL.createObjectURL(file)))
   }
 
   const removeExistingPhoto = (photo: ListingImage) => {
@@ -889,17 +868,20 @@ export default function Marketplace() {
                   </div>
               )}
 
-              {photoPreviews.length > 0 && (
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    {photoPreviews.map((preview, index) => (
-                        <img
-                            key={preview}
-                            src={preview}
-                            alt={`Selected photo ${index + 1}`}
-                            className="h-32 w-full rounded-lg object-cover"
-                        />
+              {photoFiles.length > 0 && (
+                  <ul className="mt-3 space-y-2 rounded-lg border border-[var(--color-border)] p-3">
+                    {photoFiles.map((file, index) => (
+                        <li
+                            key={`${file.name}-${file.size}-${index}`}
+                            className="flex items-center justify-between gap-3 text-sm"
+                        >
+                          <span className="min-w-0 truncate">{file.name}</span>
+                          <span className="shrink-0 text-xs text-[var(--color-ink-muted)]">
+                      {(file.size / 1_000_000).toFixed(2)} MB
+                    </span>
+                        </li>
                     ))}
-                  </div>
+                  </ul>
               )}
             </div>
           </div>
