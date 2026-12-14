@@ -1,7 +1,13 @@
+# Every base image is pinned by digest, so rebuilding a commit pulls the same bytes.
+# Dependabot (docker ecosystem) bumps the tag and the digest together. Packages are not
+# upgraded at build time, which would make two builds of one commit differ, except for a
+# fixed CVE the pinned base has not picked up yet (see the runtime stage).
+
 # ============================================================
 # Stage 1a: Frontend build (React + TypeScript SPA)
 # ============================================================
-FROM node:26-alpine AS frontend
+# Node 22 everywhere: frontend/.node-version drives CI and Cloudflare to the same major.
+FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS frontend
 WORKDIR /frontend
 
 # Install dependencies first so this layer caches on lockfile changes only
@@ -22,16 +28,8 @@ RUN npm run build
 # ============================================================
 # Stage 1b: Build
 # ============================================================
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:21-jdk-alpine@sha256:82801f9dcdcbad5a05082aba8c86d1da5b72ccb498e71318b1f91b5a477887b3 AS build
 WORKDIR /app
-
-# Fix vulnerabilities by updating Alpine packages
-RUN apk update && apk upgrade --no-cache
-
-# Add metadata labels
-LABEL maintainer="dharminpatel,jonathansoriano,matthewbrown,shamakpatel,jessicapham" \
-    version="0.1.1" \
-    description="EnterpriseDevGroupProject Spring Boot Application"
 
 # Copy the Maven wrapper and pom.xml first to leverage Docker layer caching
 COPY .mvn/ .mvn
@@ -50,19 +48,35 @@ RUN --mount=type=cache,target=/root/.m2/repository \
     ./mvnw clean package -DskipTests -q
 
 # ============================================================
+# The application JAR. A local `docker build` / `docker compose up --build` compiles it
+# from source above. CI replaces this whole stage with the JAR it already tested
+# (`--build-context app-jar=<dir holding app.jar>`), so the stages above never run there
+# and the image, the GitHub release and the VM deploy all ship that one artifact.
+# ============================================================
+FROM scratch AS app-jar
+COPY --from=build /app/target/*.jar /app.jar
+
+# ============================================================
 # Stage 2: Runtime
 # ============================================================
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:21-jre-alpine@sha256:ac05c3c42b7c2f1a52c9bd52f01041fa1958231b15ebeae7420429cbc5baf474 AS runtime
 WORKDIR /app
 
-# Fix vulnerabilities
-RUN apk update && apk upgrade --no-cache
+# Version, revision and source labels are added by docker/metadata-action at release.
+LABEL maintainer="dharminpatel,jonathansoriano,matthewbrown,shamakpatel,jessicapham" \
+    description="EnterpriseDevGroupProject Spring Boot Application"
+
+# ponytail: CVE-2026-77214 (HIGH) is fixed in Alpine 3.24's libexpat 2.9.0-r0 and
+# CVE-2026-111497 (CRITICAL) in brotli-libs 1.2.1-r0, but no eclipse-temurin:21-jre-alpine
+# digest ships either yet, so the release gate fails. The version constraints make the
+# build fail rather than silently keep a vulnerable library. Drop each once Dependabot
+# bumps the base to a digest that already has it.
+RUN apk add --no-cache 'libexpat>=2.9.0-r0' 'brotli-libs>=1.2.1-r0'
 
 # Create a non-root group and user for security
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 
-# Copy only the compiled JAR from the build stage
-COPY --from=build --chown=appuser:appgroup /app/target/*.jar app.jar
+COPY --from=app-jar --chown=appuser:appgroup /app.jar app.jar
 
 # Switch to the non-root user
 USER appuser

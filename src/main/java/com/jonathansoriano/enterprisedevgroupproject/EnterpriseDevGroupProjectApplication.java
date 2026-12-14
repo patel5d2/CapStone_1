@@ -1,30 +1,35 @@
+
 package com.jonathansoriano.enterprisedevgroupproject;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.core.env.Environment;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
+@EnableScheduling
 public class EnterpriseDevGroupProjectApplication implements CommandLineRunner {
 
-    @Value("${spring.profiles.active:default}")
-    private String activeProfile;
+    // The profiles actually in use, including one chosen by spring.profiles.default,
+    // which spring.profiles.active does not report.
+    @org.springframework.beans.factory.annotation.Autowired
+    private Environment environment;
+
     public static void main(String[] args) {
         SpringApplication.run(EnterpriseDevGroupProjectApplication.class, args);
     }
 
     /**
-     * Executes the logic after the application starts. Prints the active Spring profile
-     * to the console. The active profile is determined by the `spring.profiles.active`
-     * property.
+     * Executes logic after the application starts and prints the active Spring profile.
      *
      * @param args command-line arguments passed to the application at startup
-     * @throws Exception if an error occurs during method execution
      */
     @Override
-    public void run(String... args) throws Exception {
-        System.out.println("Active Profile: " + activeProfile);
-    }
+    public void run(String... args) {
+        String[] active = environment.getActiveProfiles();
 
+        System.out.println("Active Profile: " + String.join(", ",
+                active.length > 0 ? active : environment.getDefaultProfiles()));
+    }
 }

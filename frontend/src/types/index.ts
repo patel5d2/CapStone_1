@@ -101,7 +101,6 @@ export interface Listing {
   price: number | null
   courseCode: string | null
   schoolId: number | null
-  photoUrls: string[]
   favorited: boolean
   createdAt: string
   updatedAt: string
@@ -132,8 +131,13 @@ export interface ConversationSummary {
   type: ConversationType
   listingId: number | null
   participantEmails: string[]
+  participantNames: string[]
   unreadCount: number
   createdAt: string
+  // The newest message, for the inbox preview; null before the first message.
+  lastMessage: string | null
+  lastMessageSenderEmail: string | null
+  lastMessageAt: string | null
 }
 
 export interface ChatMessage {

@@ -1,3 +1,4 @@
+
 package com.jonathansoriano.enterprisedevgroupproject.marketplace;
 
 import com.jonathansoriano.enterprisedevgroupproject.image.CloudinaryClient;
@@ -22,6 +23,10 @@ public class ListingImageCleanupService {
     }
 
     public void deleteAfterCommit(List<String> publicIds) {
+        if (publicIds == null || publicIds.isEmpty()) {
+            return;
+        }
+
         List<String> ids = publicIds.stream()
                 .filter(id -> id != null && !id.isBlank())
                 .distinct()
@@ -37,7 +42,7 @@ public class ListingImageCleanupService {
                     cloudinary.delete(publicId);
                 } catch (Exception ex) {
                     log.error(
-                            "Could not delete Cloudinary listing image: {}",
+                            "Could not delete Cloudinary image {}",
                             publicId,
                             ex
                     );
@@ -59,4 +64,3 @@ public class ListingImageCleanupService {
         }
     }
 }
-

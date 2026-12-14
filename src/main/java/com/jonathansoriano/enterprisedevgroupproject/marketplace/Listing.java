@@ -1,3 +1,4 @@
+
 package com.jonathansoriano.enterprisedevgroupproject.marketplace;
 
 import jakarta.persistence.*;
@@ -5,8 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.ToString;
-import lombok.EqualsAndHashCode;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,6 +26,9 @@ public class Listing {
 
     @Column(nullable = false)
     private String sellerEmail;
+
+    /** The seller's Clerk subject (ADR-012); null only on legacy rows not yet claimed. */
+    private String sellerSubject;
 
     @Column(nullable = false)
     private String title;
@@ -59,7 +62,7 @@ public class Listing {
             cascade = CascadeType.ALL,
             orphanRemoval = true
     )
-    @OrderBy("createdAt ASC")
+    @OrderBy("position ASC")
     @lombok.ToString.Exclude
     @lombok.EqualsAndHashCode.Exclude
     @Builder.Default
@@ -76,6 +79,7 @@ public class Listing {
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
+
         if (status == null) {
             status = ListingStatus.AVAILABLE;
         }

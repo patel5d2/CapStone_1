@@ -1,8 +1,10 @@
+
 package com.jonathansoriano.enterprisedevgroupproject.marketplace;
 
 import com.jonathansoriano.enterprisedevgroupproject.image.CloudinaryClient;
 import com.jonathansoriano.enterprisedevgroupproject.image.ImageValidation;
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingImageResponse;
+import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingRequest;
 import com.jonathansoriano.enterprisedevgroupproject.security.CurrentUser;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,13 +23,14 @@ import java.util.UUID;
 @RequestMapping("/api/marketplace/listing-images")
 public class ListingImageController {
 
+    private static final int MAX_UNATTACHED_IMAGES = 8;
+
     private final CloudinaryClient cloudinary;
     private final ListingImageRepository imageRepository;
 
     public ListingImageController(
             CloudinaryClient cloudinary,
             ListingImageRepository imageRepository) {
-
         this.cloudinary = cloudinary;
         this.imageRepository = imageRepository;
     }
@@ -39,12 +42,22 @@ public class ListingImageController {
             List<MultipartFile> files,
             @AuthenticationPrincipal Jwt clerkSession) {
 
-        String owner = CurrentUser.emailOf(clerkSession);
+        if (clerkSession == null
+                || clerkSession.getSubject() == null
+                || clerkSession.getSubject().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Could not identify the authenticated user."
+            );
+        }
 
-        if (files == null || files.isEmpty() || files.size() > 4) {
+        if (files == null
+                || files.isEmpty()
+                || files.size() > ListingRequest.MAX_PHOTOS) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Select between 1 and 4 photos."
+                    "Select between 1 and "
+                            + ListingRequest.MAX_PHOTOS + " photos."
             );
         }
 
@@ -55,34 +68,59 @@ public class ListingImageController {
             );
         }
 
+        String ownerSubject = clerkSession.getSubject();
+        String owner = CurrentUser.emailOf(clerkSession);
+
+        // Validate every image before querying the repository or uploading.
+        List<ValidatedImage> validatedImages = new ArrayList<>();
+
+        for (MultipartFile file : files) {
+            byte[] bytes;
+
+            try (var stream = file.getInputStream()) {
+                bytes = stream.readNBytes(ImageValidation.MAX_BYTES + 1);
+            } catch (IOException ex) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Could not read a photo."
+                );
+            }
+
+            String mime = ImageValidation.validate(bytes);
+            validatedImages.add(new ValidatedImage(bytes, mime));
+        }
+
+        long existingUnattached =
+                imageRepository.countByOwnerSubjectAndListingIsNull(ownerSubject);
+
+        if (existingUnattached + validatedImages.size() > MAX_UNATTACHED_IMAGES) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "You can have at most " + MAX_UNATTACHED_IMAGES
+                            + " unattached listing photos. "
+                            + "Attach or remove existing photos before uploading more."
+            );
+        }
+
         List<String> uploadedPublicIds = new ArrayList<>();
         List<ListingImage> uploadedImages = new ArrayList<>();
 
         try {
-            for (MultipartFile file : files) {
-                byte[] bytes;
-
-                try (var stream = file.getInputStream()) {
-                    bytes = stream.readNBytes(ImageValidation.MAX_BYTES + 1);
-                } catch (IOException ex) {
-                    throw new ResponseStatusException(
-                            HttpStatus.BAD_REQUEST,
-                            "Could not read a photo."
-                    );
-                }
-
-                String mime = ImageValidation.validate(bytes);
-
+            for (ValidatedImage validated : validatedImages) {
                 String publicId =
                         "campusbridge/listings/" + UUID.randomUUID();
 
-                String photoUrl = cloudinary.upload(publicId, bytes, mime);
+                String photoUrl = cloudinary.upload(
+                        publicId,
+                        validated.bytes(),
+                        validated.mime()
+                );
 
-                // Track the Cloudinary asset immediately after upload.
                 uploadedPublicIds.add(publicId);
 
                 ListingImage image = new ListingImage();
                 image.setOwnerEmail(owner);
+                image.setOwnerSubject(ownerSubject);
                 image.setPhotoUrl(photoUrl);
                 image.setPublicId(publicId);
 
@@ -100,16 +138,18 @@ public class ListingImageController {
                     .toList();
 
         } catch (RuntimeException ex) {
-            // Compensate for uploads if validation or database persistence fails.
             for (String publicId : uploadedPublicIds) {
                 try {
                     cloudinary.delete(publicId);
                 } catch (Exception cleanupException) {
-                    // Preserve the original upload/persistence exception.
+                    // Preserve the original exception.
                 }
             }
 
             throw ex;
         }
+    }
+
+    private record ValidatedImage(byte[] bytes, String mime) {
     }
 }

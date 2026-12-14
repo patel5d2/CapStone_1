@@ -1,3 +1,4 @@
+
 import { getAuthToken } from './authToken'
 
 export class ApiError extends Error {
@@ -15,11 +16,19 @@ export class ApiError extends Error {
   }
 }
 
+function encodeBody(body?: unknown): BodyInit | undefined {
+  if (body === undefined) return undefined
+  if (body instanceof FormData) return body
+  return JSON.stringify(body)
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = await getAuthToken()
   const headers = new Headers(options.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
-  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
 
   const res = await fetch(path, { ...options, headers })
 
@@ -50,24 +59,13 @@ export const api = {
   post: <T>(path: string, body?: unknown) =>
       request<T>(path, {
         method: 'POST',
-        body:
-            body === undefined
-                ? undefined
-                : body instanceof FormData
-                    ? body
-                    : JSON.stringify(body),
+        body: encodeBody(body),
       }),
-
 
   put: <T>(path: string, body?: unknown) =>
       request<T>(path, {
         method: 'PUT',
-        body:
-            body === undefined
-                ? undefined
-                : body instanceof FormData
-                    ? body
-                    : JSON.stringify(body),
+        body: encodeBody(body),
       }),
 
   upload: <T>(path: string, file: File) => {
@@ -75,6 +73,7 @@ export const api = {
     body.append('file', file)
     return request<T>(path, { method: 'POST', body })
   },
+
   del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 }
 

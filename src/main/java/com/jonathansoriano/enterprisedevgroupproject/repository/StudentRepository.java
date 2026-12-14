@@ -1,3 +1,4 @@
+
 package com.jonathansoriano.enterprisedevgroupproject.repository;
 
 import com.jonathansoriano.enterprisedevgroupproject.domain.StudentRequest;
@@ -6,7 +7,9 @@ import com.jonathansoriano.enterprisedevgroupproject.dto.StudentAccountDetailsDt
 import com.jonathansoriano.enterprisedevgroupproject.dto.StudentDto;
 import com.jonathansoriano.enterprisedevgroupproject.dto.StudentUpdateDto;
 import com.jonathansoriano.enterprisedevgroupproject.util.SqlUtils;
+
 import lombok.extern.slf4j.Slf4j;
+
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -14,14 +17,16 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Repository
 public class StudentRepository {
-    // Alias columns to match StudentDto properties (camelCase), otherwise you'll
-    // get an exception due to mapping issues
+
     public static final String SELECT_VERSION_UNIVERSITY_NAME = """
             SELECT
               s.id AS id,
@@ -61,6 +66,7 @@ public class StudentRepository {
             FROM student s
             WHERE 1 = 1
             """;
+
     public static final String AND_FIRSTNAME = "AND LOWER(s.first_name) LIKE :firstName";
     public static final String AND_LASTNAME = "AND LOWER(s.last_name) LIKE :lastName";
     public static final String AND_RESIDENT_CITY = "AND LOWER(s.resident_city) LIKE :residentCity";
@@ -68,24 +74,38 @@ public class StudentRepository {
     public static final String AND_UNIVERSITY_NAME = "AND LOWER(u.name) LIKE :universityName";
     public static final String AND_GRADE = "AND s.grade = :grade";
     public static final String AND_MAJOR = "AND LOWER(s.major) LIKE :major";
-
     public static final String AND_EMAIL = "AND s.email = :email";
-
     public static final String AND_CLERK_USER_ID = "AND s.clerk_user_id = :clerkUserId";
 
-
-
-
     public static final String INSERT_NEW_STUDENT = """
-            INSERT INTO student (first_name, last_name, resident_city, resident_state, university_id, grade, major,email, clerk_user_id, social_media_link, graduation_year, bio, photo_url)
-            VALUES (:firstName, :lastName, :residentCity, :residentState, :universityId, :grade, :major, :email, :clerkUserId, :socialMediaLink, :graduationYear, :bio, :photoUrl)
+            INSERT INTO student (
+                first_name, last_name, resident_city, resident_state,
+                university_id, grade, major, email, clerk_user_id,
+                social_media_link, graduation_year, bio, photo_url
+            )
+            VALUES (
+                :firstName, :lastName, :residentCity, :residentState,
+                :universityId, :grade, :major, :email, :clerkUserId,
+                :socialMediaLink, :graduationYear, :bio, :photoUrl
+            )
             """;
 
-    // clerk_user_id is absent on purpose: a profile edit changes what the row says, never
-    // whose row it is. Identity moves only through an insert or the S1-04 webhook.
+    // clerk_user_id is intentionally excluded from profile updates.
+    // Identity changes only through insert or the S1-04 webhook.
     public static final String UPDATE_STUDENT_INFO = """
             UPDATE student
-            SET first_name = :firstName, last_name = :lastName, resident_city = :residentCity, resident_state = :residentState, university_id = :universityId, grade = :grade, major = :major,email = :email, social_media_link = :socialMediaLink, graduation_year = :graduationYear, bio = :bio, photo_url = :photoUrl
+            SET first_name = :firstName,
+                last_name = :lastName,
+                resident_city = :residentCity,
+                resident_state = :residentState,
+                university_id = :universityId,
+                grade = :grade,
+                major = :major,
+                email = :email,
+                social_media_link = :socialMediaLink,
+                graduation_year = :graduationYear,
+                bio = :bio,
+                photo_url = :photoUrl
             WHERE id = :id
             """;
 
@@ -96,21 +116,9 @@ public class StudentRepository {
     }
 
     /**
-     * Retrieves a list of students matching the criteria specified in the given
-     * request object.
-     * The query is dynamically built based on the non-null fields in the request.
-     *
-     * @param request the {@link StudentRequest} object containing the search
-     *                criteria such as
-     *                first name, last name, resident city, resident state,
-     *                university name,
-     *                grade, and major.
-     * @return a {@link List} of {@link StudentDto} objects that match the specified
-     *         criteria.
+     * Retrieves students matching the supplied search criteria.
      */
     public List<StudentDto> find(StudentRequest request) {
-        // MapSqlParameterSource allows you to use placeholders in Query build and
-        // assign real value with .addValue() method
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("firstName", "%" + StringUtils.lowerCase(request.getFirstName()) + "%")
                 .addValue("lastName", "%" + StringUtils.lowerCase(request.getLastName()) + "%")
@@ -119,8 +127,7 @@ public class StudentRepository {
                 .addValue("universityName", "%" + StringUtils.lowerCase(request.getUniversityName()) + "%")
                 .addValue("grade", request.getGrade())
                 .addValue("major", "%" + StringUtils.lowerCase(request.getMajor()) + "%");
-        // Building the Query based on whether the field from the request object is
-        // either null or not.
+
         StringBuilder sql = new StringBuilder(SELECT_VERSION_UNIVERSITY_NAME)
                 .append(SqlUtils.andAddCondition(AND_FIRSTNAME, request.getFirstName()))
                 .append(SqlUtils.andAddCondition(AND_LASTNAME, request.getLastName()))
@@ -129,24 +136,16 @@ public class StudentRepository {
                 .append(SqlUtils.andAddCondition(AND_UNIVERSITY_NAME, request.getUniversityName()))
                 .append(SqlUtils.andAddCondition(AND_GRADE, request.getGrade()))
                 .append(SqlUtils.andAddCondition(AND_MAJOR, request.getMajor()));
-        // jdbctemplate talks to the database with your query and returns a List that
-        // you specify (e.g. StudentDto).
-        return jdbcTemplate.query(sql.toString(), params, new BeanPropertyRowMapper<>(StudentDto.class, true));
+
+        return jdbcTemplate.query(
+                sql.toString(),
+                params,
+                new BeanPropertyRowMapper<>(StudentDto.class, true)
+        );
     }
 
     /**
-     * This method is used to return Student Account information to the user. (GET /profile)
-     * Searches for a student account in the database using the provided email address.
-     * The method constructs a query dynamically with the email as a parameter
-     * and attempts to retrieve a {@link StudentAccountDetailsDto} object.
-     * If a matching record is found, it returns an {@link Optional} containing the object.
-     * If no record is found, or an {@link EmptyResultDataAccessException} is thrown,
-     * an empty {@link Optional} is returned.
-     *
-     * @param email the email address of the student to be searched.
-     *              This parameter should not be null or empty.
-     * @return an {@link Optional} containing the {@link StudentAccountDetailsDto} object
-     *         if a matching student is found; otherwise, an empty {@link Optional}.
+     * Retrieves student account information by email.
      */
     public Optional<StudentAccountDetailsDto> findByEmail(String email) {
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -156,64 +155,43 @@ public class StudentRepository {
                 .append(SqlUtils.andAddCondition(AND_EMAIL, email));
 
         try {
-            //Should the query be successful
             StudentAccountDetailsDto student = jdbcTemplate.queryForObject(
                     sql.toString(),
                     params,
                     new BeanPropertyRowMapper<>(StudentAccountDetailsDto.class, true)
             );
-            //we will return the StudentUpdateDto object back to the service
+
             return Optional.ofNullable(student);
         } catch (EmptyResultDataAccessException ex) {
-            //Otherwise, this exception will be thrown because it couldn't find what we were looking for
-            //and we need to return an empty Optional
             return Optional.empty();
         }
     }
 
     /**
-     * This method is used to determine the existence of the potentially updated Student. (PUT /profile)
-     * Searches for a student in the database using the provided email address.
-     * The method queries the database with the email as a parameter and returns
-     * an {@link Optional} containing the {@link StudentUpdateDto} object if the student is found.
-     * If no student is found, an empty {@link Optional} is returned when EmptyResultDataAccessException
-     * is thrown
-     *
-     * @param email the email address of the student to be queried. This should not be null.
-     * @return an {@link Optional} containing the {@link StudentUpdateDto} object if a student
-     *         matching the given email exists, or an empty {@link Optional} if no match is found.
+     * Finds a student by email.
      */
-    public Optional<StudentUpdateDto> findStudentByEmail(String email){
+    public Optional<StudentUpdateDto> findStudentByEmail(String email) {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("email", email);
 
         StringBuilder sql = new StringBuilder(SELECT_VERSION_UNIVERSITY_ID)
                 .append(SqlUtils.andAddCondition(AND_EMAIL, email));
 
-        try{
-            //Successful Student Query
+        try {
             StudentUpdateDto student = jdbcTemplate.queryForObject(
                     sql.toString(),
                     params,
                     new BeanPropertyRowMapper<>(StudentUpdateDto.class, true)
             );
-            //we will return the StudentUpdateDto object back to the service
+
             return Optional.ofNullable(student);
-        }catch (EmptyResultDataAccessException ex){
-            //Couldn't find our student from our query, so this exception is thrown
+        } catch (EmptyResultDataAccessException ex) {
             return Optional.empty();
         }
     }
 
     /**
-     * Finds the student row bound to a Clerk subject, which is the identity ADR-012 keys
-     * on. A hit here outranks any email lookup: when a student changes their address in
-     * Clerk, the token's email stops matching the stored one while this still resolves
-     * to the same row.
-     *
-     * @param clerkUserId the {@code sub} of the caller's verified Clerk session token
-     * @return the student bound to that subject, or empty when no row is bound to it —
-     *         which is the normal state for every legacy row until its owner proves it
+     * Finds the student row bound to a Clerk subject.
      */
     public Optional<StudentUpdateDto> findStudentByClerkUserId(String clerkUserId) {
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -228,6 +206,7 @@ public class StudentRepository {
                     params,
                     new BeanPropertyRowMapper<>(StudentUpdateDto.class, true)
             );
+
             return Optional.ofNullable(student);
         } catch (EmptyResultDataAccessException ex) {
             return Optional.empty();
@@ -235,19 +214,7 @@ public class StudentRepository {
     }
 
     /**
-     * Inserts a new student record into the database, specifically inserts a new
-     * student into the student table, using the details provided in the
-     * {@link StudentSignupRequest} object and returns the number of rows affected
-     * by the operation.
-     *
-     * @param student the {@link StudentSignupRequest} object containing the
-     *                student's details such as
-     *                first name, last name, resident city, resident state,
-     *                university ID, grade, major,
-     *                email, and social media link.
-     * @return an integer indicating the number of rows affected by the insert
-     *         operation. A value greater
-     *         than 0 indicates that the operation was successful
+     * Inserts a new student using the verified Clerk subject.
      */
     public int insertNewStudent(StudentSignupRequest student, String clerkUserId) {
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -259,37 +226,26 @@ public class StudentRepository {
                 .addValue("grade", student.getGrade())
                 .addValue("major", student.getMajor())
                 .addValue("email", student.getEmail())
-                // From the verified token, never the request body: this is the row's owner.
                 .addValue("clerkUserId", clerkUserId)
                 .addValue("socialMediaLink", student.getSocialMediaLink())
                 .addValue("graduationYear", student.getGraduationYear())
                 .addValue("bio", student.getBio())
                 .addValue("photoUrl", student.getPhotoUrl());
+
         try {
-            return jdbcTemplate.update(INSERT_NEW_STUDENT, params);// update() returns an "int" to indicate how many
-                                                                   // rows
-                                                                   // Were affected by the SQL Operation. If int > 0,
-                                                                   // Then operation was successful; else no rows were
-                                                                   // inserted/updated...
+            return jdbcTemplate.update(INSERT_NEW_STUDENT, params);
         } catch (Exception ex) {
-            throw new RuntimeException("Student insertion failed due to a database error", ex);
+            throw new RuntimeException(
+                    "Student insertion failed due to a database error",
+                    ex
+            );
         }
     }
 
     /**
-     * Updates the details of an existing student in the database using the provided
-     * {@link StudentUpdateDto} object. The method constructs an SQL update query
-     * with the student's information and executes it.
-     *
-     * @param updatedStudent the {@link StudentUpdateDto} object containing the updated
-     *                       information of the student such as ID, first name, last name,
-     *                       resident city, resident state, university ID, grade, major,
-     *                       email, and social media link. This parameter must not be null.
-     * @return an integer representing the number of rows affected by the update operation.
-     *         A value greater than 0 indicates that the operation was successful.
-     * @throws RuntimeException if the update operation fails due to a database error.
+     * Updates an existing student's profile information.
      */
-    public int updateStudent(StudentUpdateDto updatedStudent){
+    public int updateStudent(StudentUpdateDto updatedStudent) {
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("id", updatedStudent.getId())
                 .addValue("firstName", updatedStudent.getFirstName())
@@ -305,41 +261,59 @@ public class StudentRepository {
                 .addValue("bio", updatedStudent.getBio())
                 .addValue("photoUrl", updatedStudent.getPhotoUrl());
 
-        StringBuilder sql = new StringBuilder(UPDATE_STUDENT_INFO);
-        return jdbcTemplate.update(sql.toString(), params);
+        return jdbcTemplate.update(UPDATE_STUDENT_INFO, params);
     }
-    public Long findStudentIdByEmail(String email) {
+
+    /**
+     * Batch-loads visible student photos using Clerk subjects.
+     *
+     * A missing privacy row means private, so the INNER JOIN intentionally
+     * excludes students without a profile_privacy record.
+     */
+    public Map<String, StudentPhoto> findVisiblePhotosByClerkUserIds(
+            Collection<String> clerkUserIds) {
+
+        if (clerkUserIds == null || clerkUserIds.isEmpty()) {
+            return Map.of();
+        }
+
         String sql = """
-            SELECT id
-            FROM student
-            WHERE LOWER(email) = LOWER(:email)
+            SELECT
+                s.clerk_user_id,
+                s.id,
+                s.photo_url
+            FROM student s
+            INNER JOIN profile_privacy pp
+                ON pp.student_id = s.id
+            WHERE s.clerk_user_id IN (:clerkUserIds)
+              AND pp.show_photo = TRUE
+              AND s.photo_url IS NOT NULL
+              AND TRIM(s.photo_url) <> ''
             """;
 
         MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("email", email);
+                .addValue("clerkUserIds", clerkUserIds);
 
-        try {
-            return jdbcTemplate.queryForObject(sql, params, Long.class);
-        } catch (EmptyResultDataAccessException ex) {
-            return null;
-        }
+        return jdbcTemplate.query(
+                sql,
+                params,
+                (rs, rowNum) -> new StudentPhoto(
+                        rs.getString("clerk_user_id"),
+                        rs.getLong("id"),
+                        rs.getString("photo_url")
+                )
+        ).stream().collect(Collectors.toMap(
+                StudentPhoto::clerkUserId,
+                photo -> photo
+        ));
     }
 
-    public String findPhotoUrlByEmail(String email) {
-        String sql = """
-            SELECT photo_url
-            FROM student
-            WHERE LOWER(email) = LOWER(:email)
-            """;
-
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("email", email);
-
-        try {
-            return jdbcTemplate.queryForObject(sql, params, String.class);
-        } catch (EmptyResultDataAccessException ex) {
-            return null;
-        }
-    }
-
+    /**
+     * Student photo information keyed by Clerk identity.
+     */
+    public record StudentPhoto(
+            String clerkUserId,
+            Long studentId,
+            String photoUrl
+    ) {}
 }

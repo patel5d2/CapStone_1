@@ -18,6 +18,11 @@ public class ConversationResponse {
     private ConversationType type;
     private Long listingId;
     private List<String> participantEmails;
+    private List<String> participantNames;
     private int unreadCount;
     private Instant createdAt;
+    // The newest message, for the inbox preview; all null before the first message.
+    private String lastMessage;
+    private String lastMessageSenderEmail;
+    private Instant lastMessageAt;
 }

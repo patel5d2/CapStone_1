@@ -77,6 +77,7 @@ class FrontendEndpointsSmokeTest {
         // Marketplace.tsx
         ListingImage stagedListingPhoto = new ListingImage();
         stagedListingPhoto.setOwnerEmail(ALICE);
+        stagedListingPhoto.setOwnerSubject("user_alice");
         stagedListingPhoto.setPhotoUrl("https://images.example.test/smoke.webp");
         stagedListingPhoto = listingImageRepository.saveAndFlush(stagedListingPhoto);
         Map<String, Object> listing = Map.of("title", "Calc textbook", "description", "Like new",

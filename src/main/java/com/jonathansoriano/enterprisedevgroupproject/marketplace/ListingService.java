@@ -1,10 +1,12 @@
 
 package com.jonathansoriano.enterprisedevgroupproject.marketplace;
 
+import com.jonathansoriano.enterprisedevgroupproject.identity.Party;
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingImageResponse;
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingRequest;
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingResponse;
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ReportRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,11 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Listings, favorites and reports, owned by the Clerk subject (ADR-012, marketplace slice).
+ * Every caller is a Party from CallerIdentity#caller; ownership is decided
+ * by Party#owns on the stored subject, never by address.
+ */
 @Service
 public class ListingService {
 
@@ -49,13 +56,13 @@ public class ListingService {
             Long schoolId,
             String courseCode,
             String keyword,
-            String requesterEmail) {
+            Party requester) {
 
         List<Listing> listings = listingRepository.search(
                 category, listingType, status, schoolId, courseCode, keyword
         );
 
-        Set<Long> favoritedIds = favoritedListingIds(requesterEmail);
+        Set<Long> favoritedIds = favoritedListingIds(requester);
 
         return listings.stream()
                 .map(listing -> toResponse(listing, favoritedIds))
@@ -63,26 +70,26 @@ public class ListingService {
     }
 
     @Transactional(readOnly = true)
-    public ListingResponse get(Long id, String requesterEmail) {
+    public ListingResponse get(Long id, Party requester) {
         Listing listing = findOrThrow(id);
-        return toResponse(listing, favoritedListingIds(requesterEmail));
+        return toResponse(listing, favoritedListingIds(requester));
     }
 
     @Transactional(readOnly = true)
-    public List<ListingResponse> myListings(String sellerEmail) {
-        Set<Long> favoritedIds = favoritedListingIds(sellerEmail);
+    public List<ListingResponse> myListings(Party seller) {
+        Set<Long> favoritedIds = favoritedListingIds(seller);
 
         return listingRepository
-                .findBySellerEmailOrderByCreatedAtDesc(sellerEmail)
+                .findBySellerSubjectOrderByCreatedAtDesc(seller.subject())
                 .stream()
                 .map(listing -> toResponse(listing, favoritedIds))
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<ListingResponse> myFavorites(String userEmail) {
+    public List<ListingResponse> myFavorites(Party user) {
         List<Long> favoritedIds = favoriteRepository
-                .findByUserEmailOrderByCreatedAtDesc(userEmail)
+                .findByUserSubjectOrderByCreatedAtDesc(user.subject())
                 .stream()
                 .map(ListingFavorite::getListingId)
                 .collect(Collectors.toList());
@@ -96,9 +103,12 @@ public class ListingService {
     }
 
     @Transactional
-    public ListingResponse create(ListingRequest request, String sellerEmail) {
+    public ListingResponse create(ListingRequest request, Party seller) {
+        requireAllowedType(request);
+
         Listing listing = Listing.builder()
-                .sellerEmail(sellerEmail)
+                .sellerEmail(seller.email())
+                .sellerSubject(seller.subject())
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .category(request.getCategory())
@@ -111,10 +121,16 @@ public class ListingService {
                 .schoolId(request.getSchoolId())
                 .build();
 
-        List<ListingImage> images =
-                resolveImages(request.getPhotoIds(), sellerEmail, null);
+        List<ListingImage> images = resolveImages(
+                request.getPhotoIds(),
+                seller,
+                null,
+                request.getListingType()
+        );
 
-        for (ListingImage image : images) {
+        for (int i = 0; i < images.size(); i++) {
+            ListingImage image = images.get(i);
+            image.setPosition(i);
             image.setListing(listing);
             listing.getPhotos().add(image);
         }
@@ -128,13 +144,18 @@ public class ListingService {
     public ListingResponse update(
             Long id,
             ListingRequest request,
-            String requesterEmail) {
+            Party requester) {
 
         Listing listing = findOrThrow(id);
-        requireOwner(listing, requesterEmail);
+        requireOwner(listing, requester);
+        requireAllowedType(request);
 
-        List<ListingImage> newImages =
-                resolveImages(request.getPhotoIds(), requesterEmail, id);
+        List<ListingImage> newImages = resolveImages(
+                request.getPhotoIds(),
+                requester,
+                id,
+                request.getListingType()
+        );
 
         Set<String> retainedIds = newImages.stream()
                 .map(ListingImage::getId)
@@ -156,24 +177,42 @@ public class ListingService {
         listing.setCourseCode(request.getCourseCode());
         listing.setSchoolId(request.getSchoolId());
 
-        listing.getPhotos().clear();
+        // Remove only images that are no longer retained.
+        listing.getPhotos().removeIf(
+                image -> !retainedIds.contains(image.getId())
+        );
 
-        for (ListingImage image : newImages) {
-            image.setListing(listing);
-            listing.getPhotos().add(image);
+        // Add new images only when they are not already attached.
+        for (int i = 0; i < newImages.size(); i++) {
+            ListingImage image = newImages.get(i);
+            image.setPosition(i);
+
+            boolean alreadyAttached = listing.getPhotos().stream()
+                    .anyMatch(existing -> existing.getId().equals(image.getId()));
+
+            if (!alreadyAttached) {
+                image.setListing(listing);
+                listing.getPhotos().add(image);
+            }
+        }
+
+        // Ensure retained images have the requested order.
+        for (int i = 0; i < newImages.size(); i++) {
+            newImages.get(i).setPosition(i);
         }
 
         Listing saved = listingRepository.save(listing);
 
+        // Delete removed remote images only after the database transaction commits.
         imageCleanupService.deleteAfterCommit(removedPublicIds);
 
-        return toResponse(saved, favoritedListingIds(requesterEmail));
+        return toResponse(saved, favoritedListingIds(requester));
     }
 
     @Transactional
-    public void delete(Long id, String requesterEmail) {
+    public void delete(Long id, Party requester) {
         Listing listing = findOrThrow(id);
-        requireOwner(listing, requesterEmail);
+        requireOwner(listing, requester);
 
         List<String> publicIds = listing.getPhotos().stream()
                 .map(ListingImage::getPublicId)
@@ -182,84 +221,114 @@ public class ListingService {
 
         listingRepository.delete(listing);
 
+        // Schedule remote image cleanup after the database transaction commits.
         imageCleanupService.deleteAfterCommit(publicIds);
     }
 
     @Transactional
-    public ListingResponse markSold(Long id, String requesterEmail) {
+    public ListingResponse markSold(Long id, Party requester) {
         Listing listing = findOrThrow(id);
-        requireOwner(listing, requesterEmail);
+        requireOwner(listing, requester);
 
         listing.setStatus(ListingStatus.SOLD);
 
         return toResponse(
                 listingRepository.save(listing),
-                favoritedListingIds(requesterEmail)
+                favoritedListingIds(requester)
         );
     }
 
-    public void favorite(Long id, String userEmail) {
+    @Transactional
+    public void favorite(Long id, Party user) {
         findOrThrow(id);
 
         if (favoriteRepository
-                .findByListingIdAndUserEmail(id, userEmail)
-                .isEmpty()) {
+                .findByListingIdAndUserSubject(id, user.subject())
+                .isPresent()) {
+            return;
+        }
 
-            favoriteRepository.save(
+        try {
+            favoriteRepository.saveAndFlush(
                     ListingFavorite.builder()
                             .listingId(id)
-                            .userEmail(userEmail)
+                            .userEmail(user.email())
+                            .userSubject(user.subject())
                             .build()
+            );
+        } catch (DataIntegrityViolationException collision) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This listing is already saved under your address by a previous account."
             );
         }
     }
 
     @Transactional
-    public void unfavorite(Long id, String userEmail) {
-        favoriteRepository.deleteByListingIdAndUserEmail(id, userEmail);
+    public void unfavorite(Long id, Party user) {
+        favoriteRepository.deleteByListingIdAndUserSubject(id, user.subject());
     }
 
-    public void report(
-            Long id,
-            ReportRequest request,
-            String reporterEmail) {
-
+    public void report(Long id, ReportRequest request, Party reporter) {
         findOrThrow(id);
 
         reportRepository.save(
                 ListingReport.builder()
                         .listingId(id)
-                        .reporterEmail(reporterEmail)
+                        .reporterEmail(reporter.email())
+                        .reporterSubject(reporter.subject())
                         .reason(request.getReason())
                         .build()
         );
     }
 
+    /**
+     * Resolves requested image IDs in the requested order.
+     * Images must belong to the requesting Clerk identity and must not
+     * already be attached to a different listing.
+     *
+     * LOOKING_FOR listings may have zero photos. All other listing types
+     * require at least one photo.
+     */
     private List<ListingImage> resolveImages(
             List<String> requestedIds,
-            String requesterEmail,
-            Long currentListingId) {
+            Party requester,
+            Long currentListingId,
+            ListingType listingType) {
 
-        if (requestedIds == null
-                || requestedIds.size() < ListingRequest.MIN_PHOTOS
-                || requestedIds.size() > ListingRequest.MAX_PHOTOS) {
+        List<String> photoIds = requestedIds == null
+                ? List.of()
+                : requestedIds;
+
+        boolean photosRequired = listingType != ListingType.LOOKING_FOR;
+
+        if ((photosRequired && photoIds.size() < ListingRequest.MIN_PHOTOS)
+                || photoIds.size() > ListingRequest.MAX_PHOTOS) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "A listing must have between 1 and 4 photos."
+                    photosRequired
+                            ? "A listing must have between 1 and "
+                            + ListingRequest.MAX_PHOTOS + " photos."
+                            : "A listing cannot have more than "
+                            + ListingRequest.MAX_PHOTOS + " photos."
             );
         }
 
-        if (new HashSet<>(requestedIds).size() != requestedIds.size()) {
+        if (new HashSet<>(photoIds).size() != photoIds.size()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Duplicate photo IDs are not allowed."
             );
         }
 
-        List<ListingImage> found = imageRepository.findAllById(requestedIds);
+        if (photoIds.isEmpty()) {
+            return List.of();
+        }
 
-        if (found.size() != requestedIds.size()) {
+        List<ListingImage> found = imageRepository.findAllById(photoIds);
+
+        if (found.size() != photoIds.size()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "One or more photos could not be found."
@@ -274,12 +343,11 @@ public class ListingService {
 
         List<ListingImage> ordered = new ArrayList<>();
 
-        for (String imageId : requestedIds) {
+        for (String imageId : photoIds) {
             ListingImage image = byId.get(imageId);
 
             if (image == null
-                    || image.getOwnerEmail() == null
-                    || !image.getOwnerEmail().equalsIgnoreCase(requesterEmail)) {
+                    || !requester.owns(image.getOwnerSubject())) {
 
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
@@ -305,6 +373,19 @@ public class ListingService {
         return ordered;
     }
 
+    /** 400 for a combination the category does not allow. */
+    private static void requireAllowedType(ListingRequest request) {
+        ListingCategory category = request.getCategory();
+        ListingType type = request.getListingType();
+
+        if (category != null && type != null && !category.allows(type)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    category + " listings cannot use listing type " + type
+            );
+        }
+    }
+
     private Listing findOrThrow(Long id) {
         return listingRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -313,10 +394,9 @@ public class ListingService {
                 ));
     }
 
-    private void requireOwner(Listing listing, String requesterEmail) {
-        if (requesterEmail == null
-                || !listing.getSellerEmail().equalsIgnoreCase(requesterEmail)) {
-
+    /** Ownership is determined by the stored Clerk subject, never by email. */
+    private void requireOwner(Listing listing, Party requester) {
+        if (!requester.owns(listing.getSellerSubject())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only the seller can modify this listing"
@@ -324,13 +404,13 @@ public class ListingService {
         }
     }
 
-    private Set<Long> favoritedListingIds(String userEmail) {
-        if (userEmail == null) {
+    private Set<Long> favoritedListingIds(Party user) {
+        if (user == null) {
             return Set.of();
         }
 
         return favoriteRepository
-                .findByUserEmailOrderByCreatedAtDesc(userEmail)
+                .findByUserSubjectOrderByCreatedAtDesc(user.subject())
                 .stream()
                 .map(ListingFavorite::getListingId)
                 .collect(Collectors.toSet());

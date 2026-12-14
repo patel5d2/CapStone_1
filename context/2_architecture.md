@@ -150,6 +150,9 @@ changed email orphans that user's rows.
 
 **Current state:** ownership is keyed on **email** across 16 entity columns and 37
 `CurrentUser.emailOf(...)` call sites. Migrating this is Sprint 1 (ADR-005 reversal).
+Messaging (S1-11, 2026-10-06) is cut over: its six identity columns have a subject beside
+the address and are matched subject-first through `MessagingIdentity`; marketplace and
+community/support (S1-10, S1-12) are not.
 
 ## Database schema
 
@@ -164,6 +167,13 @@ changed email orphans that user's rows.
 **Missing columns the contract requires on `listing`:** `condition`, `pickup_location`.
 Present: `sellerEmail`, `title`, `description`, `category`, `listingType`, `status`,
 `price`, `courseCode`, `schoolId`, `photoUrls`, `createdAt`, `updatedAt`.
+
+**`category` limits `listingType`** (2026-11-02, Proposed decision 021): `CLOTHES`,
+`EVENT_TICKETS` and `FURNITURE` allow `SELL`, `FREE` and `LOOKING_FOR` only; `BOOKS`,
+`ELECTRONICS` and `OTHER` also allow `RENT`. The table lives on `ListingCategory`
+(`allows(type)`); `ListingService.create`/`update` answer **400** for any other pair. The
+SPA mirrors it in `ALLOWED_TYPES` (`pages/Marketplace.tsx`) to filter its dropdowns — keep
+the two in step. No schema change: rows stored before the rule keep their type until edited.
 
 **Planned tables:** `school_domain`, `offer`, `seller_review`, `notification`,
 `meetup_spot`, `profile_privacy`.
@@ -196,9 +206,10 @@ the hardcoded route lists in `SecurityConfig` and `SpaForwardingConfig` into one
 
 | Variable | Purpose |
 |---|---|
-| `SPRING_PROFILES_ACTIVE` | `default` · `dev` · `prod` |
-| `DATABASE_HOST` / `DATABASE_PORT` | Postgres location |
-| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Postgres credentials |
+| `SPRING_PROFILES_ACTIVE` | `dev` (used when none is set: shared Aiven PostgreSQL) · `default` (in-memory H2) · `prod` (the deployed backend) |
+| `DATABASE_URL` | JDBC URL of the `prod` database. Required by `prod`, no default. Deployed from the GitHub `production` environment secret of the same name |
+| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Postgres credentials. `dev` reads only the password (from the root `.env`); `prod` reads both, from `production` secrets |
+| `DATABASE_HOST` / `DATABASE_PORT` | Postgres location (Docker Compose only) |
 | `DEV_DATABASE_NAME` / `PROD_DATABASE_NAME` | Database name per profile |
 | `CLERK_ISSUER` | Clerk issuer URL, validates `iss` |
 | `CLERK_JWKS_URI` | JWKS endpoint; keys load lazily, not at boot |
@@ -218,20 +229,22 @@ the hardcoded route lists in `SecurityConfig` and `SpaForwardingConfig` into one
 ## External integrations
 
 **Clerk** — app `app_3JQAD8C90nX8hkoj6wkJ8u783sk`, development instance.
-- Sign-up requires username + email + password; 15-character password minimum; email
+- Sign-up requires email + password (9-character minimum; username is off); email
   verified by code; **device trust enabled**.
 - The default session token carries a custom `email` claim via `session.claims`.
   **Removing that claim breaks every endpoint.**
-- **Two-factor authentication is currently OFF** (`second_factor_strategies: []`) and
-  Clerk does **not** restrict sign-up by domain. Both are required by objective 1 and
-  both are dashboard work that no code change here can do.
+- **Two-factor enrolment is required at sign-up.** The second factors offered are an
+  authenticator app (TOTP) and an SMS code; sign-in does not force one on an account that
+  has none. Clerk does **not** restrict sign-up by domain (no allowlist), which is
+  dashboard work that no code change here can do. *(Sign-up fields, password length and
+  factor settings re-read from the instance's public settings 2026-11-10. This list
+  previously said username required, 15 characters and two-factor OFF.)*
 - The application enforces the email half independently of that dashboard state:
   `InstitutionalAccessPolicy` refuses any token whose address is not on a `.edu` domain,
   and `SecurityConfig` applies it to `/api/**` and `/student/**`. The 2FA half is
   **switched on** (`campusbridge.auth.require-two-factor` and `VITE_REQUIRE_TWO_FACTOR`,
-  both `true` since 2026-09-16) — but Clerk has no second-factor strategy enabled, so no
-  token can satisfy it and the API refuses every account until the dashboard is
-  configured. The agreed factor is **TOTP plus backup codes**
+  both `true` since 2026-09-16); a token satisfies it once the account has enrolled a
+  factor and verified it in that session. The agreed factor is **TOTP plus backup codes**
   (decision 015); the code reads `fva` and `user.twoFactorEnabled` and never names a
   strategy, so swapping factors is a dashboard change only.
 - Managed with the `clerk` CLI (`clerk link`, `clerk env pull`, `clerk doctor`).
