@@ -92,11 +92,11 @@ INSERT INTO conversation (type, listing_id, created_at)
 VALUES ('DIRECT', NULL, '2026-08-01 00:00:00');
 
 INSERT INTO conversation_participant (conversation_id,user_email,user_subject,unread_count,last_read_at)
-VALUES (1, 'sarah.johnson@mail.uc.edu', NULL, 0, NULL),
+VALUES (1, 'hannah.baker@ccuniversity.edu', NULL, 0, NULL),
        (1, 'jonathan.s.sanjuan@outlook.com', NULL, 1, NULL);
 
 INSERT INTO message (conversation_id,sender_email,content,image_url,created_at,sender_subject)
-VALUES (1,'sarah.johnson@mail.uc.edu','Hello, dude this is Sarah!',NULL,'2026-08-01 00:00:00',NULL);
+VALUES (1,'hannah.baker@ccuniversity.edu','Hello, dude this is Hannah!',NULL,'2026-08-01 00:00:00',NULL);
 
 INSERT INTO conversation (type, listing_id, created_at)
 VALUES ('DIRECT', NULL, '2026-08-02 00:00:00');

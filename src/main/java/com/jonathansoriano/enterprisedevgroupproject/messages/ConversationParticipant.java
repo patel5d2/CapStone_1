@@ -39,6 +39,6 @@ public class ConversationParticipant {
     @Column(name = "soft_deleted_at", nullable = true)
     private Instant softDeletedAt;
 
-    @Column(name = "soft_deleted", nullable = true)
-    private Boolean softDeleted;
+    @Column(name = "soft_deleted", nullable = false)
+    private Boolean softDeleted = false;
 }
