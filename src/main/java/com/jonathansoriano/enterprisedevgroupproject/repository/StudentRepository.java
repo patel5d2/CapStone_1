@@ -7,9 +7,7 @@ import com.jonathansoriano.enterprisedevgroupproject.dto.StudentAccountDetailsDt
 import com.jonathansoriano.enterprisedevgroupproject.dto.StudentDto;
 import com.jonathansoriano.enterprisedevgroupproject.dto.StudentUpdateDto;
 import com.jonathansoriano.enterprisedevgroupproject.util.SqlUtils;
-
 import lombok.extern.slf4j.Slf4j;
-
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -29,19 +27,19 @@ public class StudentRepository {
 
     public static final String SELECT_VERSION_UNIVERSITY_NAME = """
             SELECT
-              s.id AS id,
-              s.first_name AS firstName,
-              s.last_name AS lastName,
-              s.resident_city AS residentCity,
-              s.resident_state AS residentState,
-              u.name AS universityName,
-              s.grade AS grade,
-              s.major AS major,
-              s.email AS email,
-              s.social_media_link AS socialMediaLink,
-              s.graduation_year AS graduationYear,
-              s.bio AS bio,
-              s.photo_url AS photoUrl
+                s.id AS id,
+                s.first_name AS firstName,
+                s.last_name AS lastName,
+                s.resident_city AS residentCity,
+                s.resident_state AS residentState,
+                u.name AS universityName,
+                s.grade AS grade,
+                s.major AS major,
+                s.email AS email,
+                s.social_media_link AS socialMediaLink,
+                s.graduation_year AS graduationYear,
+                s.bio AS bio,
+                s.photo_url AS photoUrl
             FROM student s
             JOIN university u ON s.university_id = u.id
             WHERE 1 = 1
@@ -49,20 +47,20 @@ public class StudentRepository {
 
     public static final String SELECT_VERSION_UNIVERSITY_ID = """
             SELECT
-              s.id AS id,
-              s.first_name AS firstName,
-              s.last_name AS lastName,
-              s.resident_city AS residentCity,
-              s.resident_state AS residentState,
-              s.university_id AS universityId,
-              s.grade AS grade,
-              s.major AS major,
-              s.email AS email,
-              s.clerk_user_id AS clerkUserId,
-              s.social_media_link AS socialMediaLink,
-              s.graduation_year AS graduationYear,
-              s.bio AS bio,
-              s.photo_url AS photoUrl
+                s.id AS id,
+                s.first_name AS firstName,
+                s.last_name AS lastName,
+                s.resident_city AS residentCity,
+                s.resident_state AS residentState,
+                s.university_id AS universityId,
+                s.grade AS grade,
+                s.major AS major,
+                s.email AS email,
+                s.clerk_user_id AS clerkUserId,
+                s.social_media_link AS socialMediaLink,
+                s.graduation_year AS graduationYear,
+                s.bio AS bio,
+                s.photo_url AS photoUrl
             FROM student s
             WHERE 1 = 1
             """;
@@ -78,34 +76,18 @@ public class StudentRepository {
     public static final String AND_CLERK_USER_ID = "AND s.clerk_user_id = :clerkUserId";
 
     public static final String INSERT_NEW_STUDENT = """
-            INSERT INTO student (
-                first_name, last_name, resident_city, resident_state,
-                university_id, grade, major, email, clerk_user_id,
-                social_media_link, graduation_year, bio, photo_url
-            )
-            VALUES (
-                :firstName, :lastName, :residentCity, :residentState,
-                :universityId, :grade, :major, :email, :clerkUserId,
-                :socialMediaLink, :graduationYear, :bio, :photoUrl
-            )
+            INSERT INTO student (first_name, last_name, resident_city, resident_state, university_id, grade, major, email, clerk_user_id,
+    social_media_link, graduation_year, bio, photo_url)
+            VALUES (:firstName, :lastName, :residentCity, :residentState, :universityId, :grade, :major, :email, :clerkUserId, :socialMediaLink, 
+    :graduationYear, :bio, :photoUrl)
             """;
 
     // clerk_user_id is intentionally excluded from profile updates.
     // Identity changes only through insert or the S1-04 webhook.
     public static final String UPDATE_STUDENT_INFO = """
             UPDATE student
-            SET first_name = :firstName,
-                last_name = :lastName,
-                resident_city = :residentCity,
-                resident_state = :residentState,
-                university_id = :universityId,
-                grade = :grade,
-                major = :major,
-                email = :email,
-                social_media_link = :socialMediaLink,
-                graduation_year = :graduationYear,
-                bio = :bio,
-                photo_url = :photoUrl
+            SET first_name = :firstName, last_name = :lastName, resident_city = :residentCity, resident_state = :residentState, 
+    university_id = :universityId, grade = :grade, major = :major, email = :email, social_media_link = :socialMediaLink, graduation_year = :graduationYear, bio = :bio, photo_url = :photoUrl
             WHERE id = :id
             """;
 
@@ -160,7 +142,6 @@ public class StudentRepository {
                     params,
                     new BeanPropertyRowMapper<>(StudentAccountDetailsDto.class, true)
             );
-
             return Optional.ofNullable(student);
         } catch (EmptyResultDataAccessException ex) {
             return Optional.empty();
@@ -183,7 +164,6 @@ public class StudentRepository {
                     params,
                     new BeanPropertyRowMapper<>(StudentUpdateDto.class, true)
             );
-
             return Optional.ofNullable(student);
         } catch (EmptyResultDataAccessException ex) {
             return Optional.empty();
@@ -206,7 +186,6 @@ public class StudentRepository {
                     params,
                     new BeanPropertyRowMapper<>(StudentUpdateDto.class, true)
             );
-
             return Optional.ofNullable(student);
         } catch (EmptyResultDataAccessException ex) {
             return Optional.empty();
@@ -272,24 +251,20 @@ public class StudentRepository {
      */
     public Map<String, StudentPhoto> findVisiblePhotosByClerkUserIds(
             Collection<String> clerkUserIds) {
-
         if (clerkUserIds == null || clerkUserIds.isEmpty()) {
             return Map.of();
         }
 
         String sql = """
-            SELECT
-                s.clerk_user_id,
-                s.id,
-                s.photo_url
-            FROM student s
-            INNER JOIN profile_privacy pp
-                ON pp.student_id = s.id
-            WHERE s.clerk_user_id IN (:clerkUserIds)
-              AND pp.show_photo = TRUE
-              AND s.photo_url IS NOT NULL
-              AND TRIM(s.photo_url) <> ''
-            """;
+                SELECT s.clerk_user_id, s.id, s.photo_url
+                FROM student s
+                INNER JOIN profile_privacy pp
+                    ON pp.student_id = s.id
+                WHERE s.clerk_user_id IN (:clerkUserIds)
+                  AND pp.show_photo = TRUE
+                  AND s.photo_url IS NOT NULL
+                  AND TRIM(s.photo_url) <> ''
+                """;
 
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("clerkUserIds", clerkUserIds);

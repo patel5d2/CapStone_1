@@ -1,36 +1,34 @@
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useUser } from "@clerk/clerk-react";
+import { Users, Heart, MessageSquare, Trash2, CalendarDays, Plus, MapPin, Send, Pin } from "lucide-react";
+import { api } from "../lib/api";
+import { useSchools } from "../hooks/useSchools";
+import { slugForSchool } from "../lib/schoolTheme";
+import { useToast } from "../components/ui/Toast";
+import { Modal } from "../components/ui/Modal";
+import { PageHeader, Tabs } from "../components/ui/Tabs";
+import { EmptyState, Spinner } from "../components/ui/Feedback";
+import Directory from "./Directory";
+import type { CampusEvent, Comment, CommunityGroup, GroupType, Post } from "../types";
 
-import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { useUser } from '@clerk/clerk-react'
-import { Users, Heart, MessageSquare, Trash2, CalendarDays, Plus, MapPin, Send, Pin } from 'lucide-react'
-import { api } from '../lib/api'
-import { useSchools } from '../hooks/useSchools'
-import { slugForSchool } from '../lib/schoolTheme'
-import { useToast } from '../components/ui/Toast'
-import { Modal } from '../components/ui/Modal'
-import { PageHeader, Tabs } from '../components/ui/Tabs'
-import { EmptyState, Spinner } from '../components/ui/Feedback'
-import Directory from './Directory'
-import type { CampusEvent, Comment, CommunityGroup, GroupType, Post } from '../types'
-
-const SECTIONS = ['feed', 'directory', 'groups', 'events'] as const
-type Section = (typeof SECTIONS)[number]
+const SECTIONS = ["feed", "directory", "groups", "events"] as const;
+type Section = (typeof SECTIONS)[number];
 
 const GROUP_TYPES: { value: GroupType; label: string; hint: string }[] = [
-  { value: 'MAJOR', label: 'Major', hint: 'e.g. Computer Science' },
-  { value: 'GRADUATION_YEAR', label: 'Graduation year', hint: 'e.g. 2027' },
-  { value: 'COURSE_STUDY', label: 'Course study group', hint: 'e.g. CS 2021' },
-  { value: 'GENERAL', label: 'General', hint: 'Anything else' },
-]
+  { value: "MAJOR", label: "Major", hint: "e.g. Computer Science" },
+  { value: "GRADUATION_YEAR", label: "Graduation year", hint: "e.g. 2027" },
+  { value: "COURSE_STUDY", label: "Course study group", hint: "e.g. CS 2021" },
+  { value: "GENERAL", label: "General", hint: "Anything else" },
+];
 
 export default function Community() {
   // The section lives in the URL so /community?tab=directory is linkable and the
   // redirect from the retired /directory route lands on the right sub-surface.
-  const [params, setParams] = useSearchParams()
-  const requested = params.get('tab') as Section | null
-  const section: Section = requested && SECTIONS.includes(requested) ? requested : 'feed'
-  const setSection = (next: Section) =>
-      setParams(next === 'feed' ? {} : { tab: next }, { replace: true })
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("tab") as Section | null;
+  const section: Section = requested && SECTIONS.includes(requested) ? requested : "feed";
+  const setSection = (next: Section) => setParams(next === "feed" ? {} : { tab: next }, { replace: true });
 
   return (
       <>
@@ -43,99 +41,97 @@ export default function Community() {
               value={section}
               onChange={setSection}
               options={[
-                { value: 'feed', label: 'Feed' },
-                { value: 'directory', label: 'Directory' },
-                { value: 'groups', label: 'Groups' },
-                { value: 'events', label: 'Events' },
+                { value: "feed", label: "Feed" },
+                { value: "directory", label: "Directory" },
+                { value: "groups", label: "Groups" },
+                { value: "events", label: "Events" },
               ]}
           />
         </div>
 
-        {section === 'feed' && <Feed />}
-        {section === 'directory' && <Directory />}
-        {section === 'groups' && <Groups />}
-        {section === 'events' && <Events />}
+        {section === "feed" && <Feed />}
+        {section === "directory" && <Directory />}
+        {section === "groups" && <Groups />}
+        {section === "events" && <Events />}
       </>
-  )
+  );
 }
 
 function Feed() {
-  const { push } = useToast()
+  const { push } = useToast();
   // Only the author may pin or delete (the server enforces it); hide what would only fail.
-  const { user } = useUser()
-  const myEmail = user?.primaryEmailAddress?.emailAddress?.toLowerCase()
-  const [posts, setPosts] = useState<Post[]>([])
-  const [loading, setLoading] = useState(true)
-  const [draft, setDraft] = useState('')
-  const [openComments, setOpenComments] = useState<number | null>(null)
-  const [failedAvatars, setFailedAvatars] = useState<Set<number>>(() => new Set())
+  const { user } = useUser();
+  const myEmail = user?.primaryEmailAddress?.emailAddress?.toLowerCase();
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [draft, setDraft] = useState("");
+  const [openComments, setOpenComments] = useState<number | null>(null);
+  const [failedAvatars, setFailedAvatars] = useState<Set<number>>(() => new Set());
 
   const load = useCallback(async () => {
-    setLoading(true)
+    setLoading(true);
     try {
-      setPosts(await api.get<Post[]>('/api/community/posts'))
+      setPosts(await api.get<Post[]>("/api/community/posts"));
     } catch {
-      push('Could not load the feed', 'error')
+      push("Could not load the feed", "error");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [push])
+  }, [push]);
 
   useEffect(() => {
-    void load()
-  }, [load])
+    void load();
+  }, [load]);
 
   const submit = async () => {
-    const content = draft.trim()
-    if (!content) return
-    setDraft('')
+    const content = draft.trim();
+    if (!content) return;
+    setDraft("");
     try {
-      await api.post<Post>('/api/community/posts', { content })
-      void load()
+      await api.post<Post>("/api/community/posts", { content });
+      void load();
     } catch {
-      push('Could not post', 'error')
-      setDraft(content)
+      push("Could not post", "error");
+      setDraft(content);
     }
-  }
+  };
 
   const toggleLike = async (post: Post) => {
-    const path = `/api/community/posts/${post.id}/like`
+    const path = `/api/community/posts/${post.id}/like`;
     try {
-      if (post.likedByMe) await api.del(path)
-      else await api.post(path)
+      if (post.likedByMe) await api.del(path);
+      else await api.post(path);
       setPosts((prev) =>
           prev.map((p) =>
-              p.id === post.id
-                  ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likeCount + (p.likedByMe ? -1 : 1) }
-                  : p,
+              p.id === post.id ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likeCount + (p.likedByMe ? -1 : 1) } : p,
           ),
-      )
+      );
     } catch {
-      push('Could not update your like', 'error')
+      push("Could not update your like", "error");
     }
-  }
+  };
 
   const remove = async (post: Post) => {
-    if (!confirm('Delete this post?')) return
+    if (!confirm("Delete this post?")) return;
     try {
-      await api.del(`/api/community/posts/${post.id}`)
-      push('Post deleted', 'success')
-      void load()
+      await api.del(`/api/community/posts/${post.id}`);
+      push("Post deleted", "success");
+      void load();
     } catch (e) {
-      push(e instanceof Error ? e.message : 'Could not delete post', 'error')
+      push(e instanceof Error ? e.message : "Could not delete post", "error");
     }
-  }
+  };
 
   // Only the author may pin, so the backend answers 403 for everyone else.
   const togglePin = async (post: Post) => {
     try {
-      await api.post(`/api/community/posts/${post.id}/pin`)
-      push(post.pinned ? 'Post unpinned' : 'Post pinned', 'success')
-      void load()
+      await api.post(`/api/community/posts/${post.id}/pin`);
+      push(post.pinned ? "Post unpinned" : "Post pinned", "success");
+      void load();
     } catch (e) {
-      push(e instanceof Error ? e.message : 'Only the author can pin this post', 'error')
+      push(e instanceof Error ? e.message : "Only the author can pin this post", "error");
     }
-  }
+  };
 
   return (
       <div className="space-y-4">
@@ -175,10 +171,10 @@ function Feed() {
                               loading="lazy"
                               onError={() => {
                                 setFailedAvatars((prev) => {
-                                  const next = new Set(prev)
-                                  next.add(post.id)
-                                  return next
-                                })
+                                  const next = new Set(prev);
+                                  next.add(post.id);
+                                  return next;
+                                });
                               }}
                           />
                       ) : (
@@ -188,9 +184,7 @@ function Feed() {
                       )}
                       <div>
                         <p className="text-sm font-semibold">{post.authorEmail}</p>
-                        <p className="text-xs text-[var(--color-ink-faint)]">
-                          {new Date(post.createdAt).toLocaleString()}
-                        </p>
+                        <p className="text-xs text-[var(--color-ink-faint)]">{new Date(post.createdAt).toLocaleString()}</p>
                       </div>
                     </div>
                     {post.pinned && <span className="badge-primary">Pinned</span>}
@@ -200,12 +194,12 @@ function Feed() {
 
                   <div className="mt-4 flex gap-2 border-t border-[var(--color-border)] pt-3">
                     <button
-                        className={`btn-sm ${post.likedByMe ? 'btn-secondary' : 'btn-ghost'}`}
+                        className={`btn-sm ${post.likedByMe ? "btn-secondary" : "btn-ghost"}`}
                         onClick={() => toggleLike(post)}
                         aria-pressed={post.likedByMe}
-                        aria-label={`${post.likedByMe ? 'Unlike' : 'Like'} post, ${post.likeCount} ${post.likeCount === 1 ? 'like' : 'likes'}`}
+                        aria-label={`${post.likedByMe ? "Unlike" : "Like"} post, ${post.likeCount} ${post.likeCount === 1 ? "like" : "likes"}`}
                     >
-                      <Heart className={`h-3.5 w-3.5 ${post.likedByMe ? 'fill-current' : ''}`} /> {post.likeCount}
+                      <Heart className={`h-3.5 w-3.5 ${post.likedByMe ? "fill-current" : ""}`} /> {post.likeCount}
                     </button>
                     <button
                         className="btn-ghost btn-sm"
@@ -218,17 +212,13 @@ function Feed() {
                     {post.authorEmail.toLowerCase() === myEmail && (
                         <>
                           <button
-                              className={`btn-sm ${post.pinned ? 'btn-secondary' : 'btn-ghost'}`}
+                              className={`btn-sm ${post.pinned ? "btn-secondary" : "btn-ghost"}`}
                               onClick={() => togglePin(post)}
-                              title={post.pinned ? 'Unpin this post' : 'Pin this post to the top'}
+                              title={post.pinned ? "Unpin this post" : "Pin this post to the top"}
                           >
-                            <Pin className="h-3.5 w-3.5" aria-hidden="true" /> {post.pinned ? 'Unpin' : 'Pin'}
+                            <Pin className="h-3.5 w-3.5" aria-hidden="true" /> {post.pinned ? "Unpin" : "Pin"}
                           </button>
-                          <button
-                              className="btn-danger btn-sm ml-auto"
-                              onClick={() => remove(post)}
-                              aria-label="Delete post"
-                          >
+                          <button className="btn-danger btn-sm ml-auto" onClick={() => remove(post)} aria-label="Delete post">
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </>
@@ -240,41 +230,41 @@ function Feed() {
             ))
         )}
       </div>
-  )
+  );
 }
 
 function Comments({ postId, onChanged }: { postId: number; onChanged: () => void }) {
-  const { push } = useToast()
-  const [comments, setComments] = useState<Comment[]>([])
-  const [draft, setDraft] = useState('')
-  const [loading, setLoading] = useState(true)
+  const { push } = useToast();
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
-      setComments(await api.get<Comment[]>(`/api/community/posts/${postId}/comments`))
+      setComments(await api.get<Comment[]>(`/api/community/posts/${postId}/comments`));
     } catch {
       /* leave the list empty */
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [postId])
+  }, [postId]);
 
   useEffect(() => {
-    void load()
-  }, [load])
+    void load();
+  }, [load]);
 
   const submit = async () => {
-    const content = draft.trim()
-    if (!content) return
-    setDraft('')
+    const content = draft.trim();
+    if (!content) return;
+    setDraft("");
     try {
-      await api.post<Comment>(`/api/community/posts/${postId}/comments`, { content })
-      await load()
-      onChanged()
+      await api.post<Comment>(`/api/community/posts/${postId}/comments`, { content });
+      await load();
+      onChanged();
     } catch {
-      push('Could not add comment', 'error')
+      push("Could not add comment", "error");
     }
-  }
+  };
 
   return (
       <div className="mt-3 space-y-3 border-t border-[var(--color-border)] pt-3">
@@ -295,75 +285,75 @@ function Comments({ postId, onChanged }: { postId: number; onChanged: () => void
               placeholder="Write a comment…"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
+              onKeyDown={(e) => e.key === "Enter" && submit()}
           />
           <button className="btn-secondary" onClick={submit}>
             Reply
           </button>
         </div>
       </div>
-  )
+  );
 }
 
 function Groups() {
-  const { push } = useToast()
-  const { schools, nameOf } = useSchools()
-  const [groups, setGroups] = useState<CommunityGroup[]>([])
-  const [loading, setLoading] = useState(true)
-  const [scope, setScope] = useState<'all' | 'mine'>('all')
-  const [createOpen, setCreateOpen] = useState(false)
+  const { push } = useToast();
+  const { schools, nameOf } = useSchools();
+  const [groups, setGroups] = useState<CommunityGroup[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [scope, setScope] = useState<"all" | "mine">("all");
+  const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({
-    name: '',
-    description: '',
-    type: 'MAJOR' as GroupType,
-    relatedValue: '',
-    schoolId: '',
-  })
+    name: "",
+    description: "",
+    type: "MAJOR" as GroupType,
+    relatedValue: "",
+    schoolId: "",
+  });
 
   const load = useCallback(async () => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const path = scope === 'mine' ? '/api/community/groups/mine' : '/api/community/groups'
-      setGroups(await api.get<CommunityGroup[]>(path))
+      const path = scope === "mine" ? "/api/community/groups/mine" : "/api/community/groups";
+      setGroups(await api.get<CommunityGroup[]>(path));
     } catch {
-      push('Could not load groups', 'error')
+      push("Could not load groups", "error");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [push, scope])
+  }, [push, scope]);
 
   useEffect(() => {
-    void load()
-  }, [load])
+    void load();
+  }, [load]);
 
   const submit = async () => {
     if (!form.name.trim()) {
-      push('Give the group a name', 'error')
-      return
+      push("Give the group a name", "error");
+      return;
     }
     try {
-      await api.post<CommunityGroup>('/api/community/groups', {
+      await api.post<CommunityGroup>("/api/community/groups", {
         ...form,
         relatedValue: form.relatedValue || null,
         schoolId: form.schoolId ? Number(form.schoolId) : null,
-      })
-      push('Group created', 'success')
-      setCreateOpen(false)
-      setForm({ name: '', description: '', type: 'MAJOR', relatedValue: '', schoolId: '' })
-      void load()
+      });
+      push("Group created", "success");
+      setCreateOpen(false);
+      setForm({ name: "", description: "", type: "MAJOR", relatedValue: "", schoolId: "" });
+      void load();
     } catch {
-      push('Could not create group', 'error')
+      push("Could not create group", "error");
     }
-  }
+  };
 
   const toggleMembership = async (group: CommunityGroup) => {
     try {
-      await api.post(`/api/community/groups/${group.id}/${group.joined ? 'leave' : 'join'}`)
-      void load()
+      await api.post(`/api/community/groups/${group.id}/${group.joined ? "leave" : "join"}`);
+      void load();
     } catch {
-      push('Could not update membership', 'error')
+      push("Could not update membership", "error");
     }
-  }
+  };
 
   return (
       <>
@@ -372,8 +362,8 @@ function Groups() {
               value={scope}
               onChange={setScope}
               options={[
-                { value: 'all', label: 'All groups' },
-                { value: 'mine', label: 'My groups' },
+                { value: "all", label: "All groups" },
+                { value: "mine", label: "My groups" },
               ]}
           />
           <button className="btn-primary" onClick={() => setCreateOpen(true)}>
@@ -386,10 +376,10 @@ function Groups() {
         ) : groups.length === 0 ? (
             <EmptyState
                 icon={<Users className="h-6 w-6" />}
-                title={scope === 'mine' ? "You haven't joined any groups" : 'No groups yet'}
+                title={scope === "mine" ? "You haven't joined any groups" : "No groups yet"}
                 description={
-                  scope === 'mine'
-                      ? 'Join a group from the All groups tab, or start your own.'
+                  scope === "mine"
+                      ? "Join a group from the All groups tab, or start your own."
                       : "Start one for your major, graduation year, or a course you're taking."
                 }
                 action={
@@ -409,20 +399,20 @@ function Groups() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="text-base font-bold">{group.name}</h3>
-                      <span className="badge-primary">{group.type.replace('_', ' ').toLowerCase()}</span>
+                      <span className="badge-primary">{group.type.replace("_", " ").toLowerCase()}</span>
                     </div>
                     <p className="mt-1 text-xs text-[var(--color-ink-faint)]">
                       {group.relatedValue && `${group.relatedValue} · `}
-                      {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}
+                      {group.memberCount} {group.memberCount === 1 ? "member" : "members"}
                     </p>
                     {group.description && (
                         <p className="mt-3 line-clamp-3 flex-1 text-sm text-[var(--color-ink-muted)]">{group.description}</p>
                     )}
                     <button
-                        className={`mt-4 ${group.joined ? 'btn-ghost' : 'btn-primary'}`}
+                        className={`mt-4 ${group.joined ? "btn-ghost" : "btn-primary"}`}
                         onClick={() => toggleMembership(group)}
                     >
-                      {group.joined ? 'Leave group' : 'Join group'}
+                      {group.joined ? "Leave group" : "Join group"}
                     </button>
                   </article>
               ))}
@@ -495,51 +485,51 @@ function Groups() {
           </div>
         </Modal>
       </>
-  )
+  );
 }
 
 function Events() {
-  const { push } = useToast()
-  const { schools, nameOf } = useSchools()
-  const [events, setEvents] = useState<CampusEvent[]>([])
-  const [loading, setLoading] = useState(true)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [form, setForm] = useState({ title: '', description: '', startsAt: '', location: '', schoolId: '' })
+  const { push } = useToast();
+  const { schools, nameOf } = useSchools();
+  const [events, setEvents] = useState<CampusEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({ title: "", description: "", startsAt: "", location: "", schoolId: "" });
 
   const load = useCallback(async () => {
-    setLoading(true)
+    setLoading(true);
     try {
-      setEvents(await api.get<CampusEvent[]>('/api/community/events'))
+      setEvents(await api.get<CampusEvent[]>("/api/community/events"));
     } catch {
-      push('Could not load events', 'error')
+      push("Could not load events", "error");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [push])
+  }, [push]);
 
   useEffect(() => {
-    void load()
-  }, [load])
+    void load();
+  }, [load]);
 
   const submit = async () => {
     if (!form.title.trim() || !form.startsAt) {
-      push('Title and start time are required', 'error')
-      return
+      push("Title and start time are required", "error");
+      return;
     }
     try {
-      await api.post<CampusEvent>('/api/community/events', {
+      await api.post<CampusEvent>("/api/community/events", {
         ...form,
         startsAt: new Date(form.startsAt).toISOString(),
         schoolId: form.schoolId ? Number(form.schoolId) : null,
-      })
-      push('Event posted', 'success')
-      setCreateOpen(false)
-      setForm({ title: '', description: '', startsAt: '', location: '', schoolId: '' })
-      void load()
+      });
+      push("Event posted", "success");
+      setCreateOpen(false);
+      setForm({ title: "", description: "", startsAt: "", location: "", schoolId: "" });
+      void load();
     } catch {
-      push('Could not post event', 'error')
+      push("Could not post event", "error");
     }
-  }
+  };
 
   return (
       <>
@@ -549,32 +539,32 @@ function Events() {
           </button>
         </div>
 
-        {loading ? (
-            <Spinner />
-        ) : events.length === 0 ? (
-            <EmptyState
-                icon={<CalendarDays className="h-6 w-6" />}
-                title="No upcoming events"
-                description="Post a game, club meeting, or study session — tickets can link to a marketplace listing."
-                action={
-                  <button className="btn-primary" onClick={() => setCreateOpen(true)}>
-                    <Plus className="h-4 w-4" /> New event
-                  </button>
-                }
-            />
-        ) : (
-            <div className="space-y-4">
-              {events.map((event) => {
-                const start = new Date(event.startsAt)
-                return (
-                    <article
-                        key={event.id}
-                        data-school={slugForSchool(nameOf(event.schoolId)) ?? undefined}
-                        className="card card-hover animate-fade-in-up flex gap-4 border-t-4 border-t-primary-600 p-5 dark:border-t-primary-400"
-                    >
-                      <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-900/40 dark:text-primary-200">
+      {loading ? (
+        <Spinner />
+      ) : events.length === 0 ? (
+        <EmptyState
+          icon={<CalendarDays className="h-6 w-6" />}
+          title="No upcoming events"
+          description="Post a game, club meeting, or study session — tickets can link to a marketplace listing."
+          action={
+            <button className="btn-primary" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" /> New event
+            </button>
+          }
+        />
+      ) : (
+        <div className="space-y-4">
+          {events.map((event) => {
+            const start = new Date(event.startsAt);
+            return (
+              <article
+                key={event.id}
+                data-school={slugForSchool(nameOf(event.schoolId)) ?? undefined}
+                className="card card-hover animate-fade-in-up flex gap-4 border-t-4 border-t-primary-600 p-5 dark:border-t-primary-400"
+              >
+                <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-900/40 dark:text-primary-200">
                   <span className="text-[11px] font-bold uppercase">
-                    {start.toLocaleString(undefined, { month: 'short' })}
+                    {start.toLocaleString(undefined, { month: "short" })}
                   </span>
                         <span className="text-lg leading-none font-extrabold">{start.getDate()}</span>
                       </div>
@@ -601,7 +591,7 @@ function Events() {
                         )}
                       </div>
                     </article>
-                )
+                );
               })}
             </div>
         )}
@@ -666,5 +656,5 @@ function Events() {
           </div>
         </Modal>
       </>
-  )
+  );
 }

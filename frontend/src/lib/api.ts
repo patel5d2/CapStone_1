@@ -1,8 +1,8 @@
-
 import { getAuthToken } from './authToken'
 
 export class ApiError extends Error {
   status: number
+
   /**
    * Field name to message, when the server rejected specific fields (its `fieldErrors`).
    * Undefined for every other failure — a network error or a 500 has no field to blame.
@@ -25,13 +25,13 @@ function encodeBody(body?: unknown): BodyInit | undefined {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = await getAuthToken()
   const headers = new Headers(options.headers)
+
   if (token) headers.set('Authorization', `Bearer ${token}`)
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
 
   const res = await fetch(path, { ...options, headers })
-
   if (res.status === 204) return undefined as T
 
   const text = await res.text()
@@ -55,25 +55,15 @@ function safeJsonParse(text: string) {
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
-
   post: <T>(path: string, body?: unknown) =>
-      request<T>(path, {
-        method: 'POST',
-        body: encodeBody(body),
-      }),
-
+      request<T>(path, { method: 'POST', body: encodeBody(body) }),
   put: <T>(path: string, body?: unknown) =>
-      request<T>(path, {
-        method: 'PUT',
-        body: encodeBody(body),
-      }),
-
+      request<T>(path, { method: 'PUT', body: encodeBody(body) }),
   upload: <T>(path: string, file: File) => {
     const body = new FormData()
     body.append('file', file)
     return request<T>(path, { method: 'POST', body })
   },
-
   del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 }
 
@@ -83,6 +73,6 @@ export function toQueryString(params: Record<string, string | number | null | un
   for (const [key, value] of Object.entries(params)) {
     if (value !== null && value !== undefined && value !== '') search.set(key, String(value))
   }
-  const s = search.toString()
-  return s ? `?${s}` : ''
+  const query = search.toString()
+  return query ? `?${query}` : ''
 }

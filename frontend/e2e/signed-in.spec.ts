@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { clerk, clerkSetup, setupClerkTestingToken } from '@clerk/testing/playwright'
-import path from 'node:path'
 
 /*
  * Signed-in journeys against the real backend. Skipped unless both of these are set, in the
@@ -114,16 +113,21 @@ test('marketplace: post, find in My listings, then delete a listing', async ({ p
 
   await dialog.getByLabel('Title').fill(title)
 
-  // Upload a real image so the backend can stage it and return a photo ID.
+  // Upload a valid PNG directly from memory.
+  const pngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAMElEQVR4nO3NQQkAAAgEsItoMIMZyxKCn8H+S/W8iFgsFovFYrFYLBaLxWKxWHxnAUcHQZdGo8ttAAAAAElFTkSuQmCC'
+
   const uploadResponse = page.waitForResponse((response) =>
       response.url().includes('/api/marketplace/listing-images') &&
       response.request().method() === 'POST' &&
       response.ok()
   )
 
-  await dialog.locator('input[type="file"]').setInputFiles(
-      path.resolve(process.cwd(), 'e2e/fixtures/listing-photo.png')
-  )
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'listing-photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBase64, 'base64'),
+  })
 
   await uploadResponse
 

@@ -6,13 +6,13 @@ const FOCUSABLE_SELECTOR =
     'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export function Modal({
-                        open,
-                        onClose,
-                        title,
-                        description,
-                        children,
-                        footer,
-                      }: {
+ open,
+ onClose,
+ title,
+ description,
+ children,
+ footer,
+  }: {
   open: boolean
   onClose: () => void
   title: string
