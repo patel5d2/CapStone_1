@@ -102,6 +102,7 @@ public class MessagingService {
     public List<ConversationResponse> listConversations(Party caller) {
         // Newest activity first, like any inbox: the last message, or creation for an empty thread.
         return participationsOf(caller).stream()
+                .filter(participant -> !Boolean.TRUE.equals(participant.getSoftDeleted()))
                 .map(participant -> conversationRepository.findById(participant.getConversationId()).orElseThrow())
                 .map(conversation -> toConversationResponse(conversation, caller))
                 .sorted(Comparator.comparing(MessagingService::lastActivity, Comparator.nullsLast(Comparator.reverseOrder())))

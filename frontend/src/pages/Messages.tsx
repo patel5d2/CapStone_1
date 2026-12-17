@@ -211,10 +211,23 @@ export default function Messages() {
     if (!nextIsEditing) setSelectedConversationIds(new Set())
   }
 
-  function softDeletedForUser(conversationIds: Set<number>) {
+  async function softDeletedForUser(conversationIds: Set<number>) {
     softDeleteConversationIds.current = conversationIds
-    for(const id of softDeleteConversationIds.current){
-      console.log(id)
+    //Copying set to ids
+    const ids = [...softDeleteConversationIds.current]
+    try {
+      await api.post('/api/messages/conversations/delete', ids)
+      setConversations((previous) =>
+        previous.filter((conversation) => !softDeleteConversationIds.current.has(conversation.id)),
+      )
+      setSelectedConversationIds(new Set())
+      if (activeId != null && softDeleteConversationIds.current.has(activeId)) {
+        setActiveId(null)
+        setMessages([])
+      }
+      push(ids.length === 1 ? 'Conversation deleted' : 'Conversations deleted', 'success')
+    } catch (e) {
+      push(e instanceof Error ? e.message : 'Could not delete conversations', 'error')
     }
   }
 
@@ -244,7 +257,7 @@ export default function Messages() {
               {isEditing && (
                 <button
                   className="btn-secondary btn-sm"
-                  onClick={() => softDeletedForUser(new Set(selectedConversationIds))}
+                  onClick={() => void softDeletedForUser(new Set(selectedConversationIds))}
                   disabled={selectedConversationIds.size === 0}
                   aria-label="Delete selected conversations"
                   title="Delete selected conversations"
