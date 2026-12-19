@@ -67,7 +67,7 @@ export default defineConfig({
     ...(signedIn
       ? [
           {
-            command: './mvnw --batch-mode spring-boot:run',
+            command: `${process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw'} --batch-mode spring-boot:run`,
             cwd: '..',
             url: 'http://localhost:8080/actuator/health',
             env: { CAMPUSBRIDGE_AUTH_REQUIRE_TWO_FACTOR: 'false', SPRING_PROFILES_ACTIVE: 'default' },

@@ -106,14 +106,41 @@ test('profile: a signed-in student can open and save their profile', async ({ pa
 test('marketplace: post, find in My listings, then delete a listing', async ({ page }) => {
   const title = `E2E desk lamp ${stamp}`
   await page.goto('/marketplace')
+
   await page.getByRole('button', { name: 'New listing' }).first().click()
-  await page.getByLabel('Title').fill(title)
-  await page.getByRole('button', { name: 'Post listing' }).click()
+
+  const dialog = page.getByRole('dialog')
+
+  await dialog.getByLabel('Title').fill(title)
+
+  // Upload a valid PNG directly from memory.
+  const pngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAMElEQVR4nO3NQQkAAAgEsItoMIMZyxKCn8H+S/W8iFgsFovFYrFYLBaLxWKxWHxnAUcHQZdGo8ttAAAAAElFTkSuQmCC'
+
+  const uploadResponse = page.waitForResponse((response) =>
+      response.url().includes('/api/marketplace/listing-images') &&
+      response.request().method() === 'POST' &&
+      response.ok()
+  )
+
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'listing-photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBase64, 'base64'),
+  })
+
+  await uploadResponse
+
+  await dialog.getByRole('button', { name: 'Post listing' }).click()
+
   await page.getByRole('button', { name: 'My listings' }).click()
+
   const card = page.getByRole('article').filter({ hasText: title })
   await expect(card).toBeVisible()
+
   page.on('dialog', (dialog) => dialog.accept())
   await card.getByRole('button', { name: 'Delete' }).click()
+
   await expect(page.getByText(title)).toHaveCount(0)
 })
 
