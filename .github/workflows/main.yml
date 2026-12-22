@@ -193,6 +193,23 @@ jobs:
           CLOUDINARY_URL: ${{ secrets.CLOUDINARY_URL }}
         run: npm run e2e -- --workers=1
 
+      - name: Print Playwright failure context
+        if: always()
+        working-directory: frontend
+        shell: bash
+        run: |
+              echo "Searching for Playwright error context files..."
+                
+              find test-results -name "error-context.md" -type f -print0 |
+              while IFS= read -r -d '' file; do
+                echo ""
+                echo "=========================================="
+                echo "FILE: $file"
+                echo "=========================================="
+                cat "$file"
+                echo ""
+              done
+
   # Upload the detailed failure context, traces, and other test result files.
       - name: Upload Playwright test results
         if: always()
