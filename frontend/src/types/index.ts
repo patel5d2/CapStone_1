@@ -101,10 +101,10 @@ export interface Listing {
   price: number | null
   courseCode: string | null
   schoolId: number | null
-  photoUrls: string[]
   favorited: boolean
   createdAt: string
   updatedAt: string
+  photos: ListingImage[]
 }
 
 export interface ListingRequest {
@@ -115,7 +115,12 @@ export interface ListingRequest {
   price?: number | null
   courseCode?: string | null
   schoolId?: number | null
-  photoUrls?: string[]
+  photoIds: string[]
+}
+
+export interface ListingImage {
+  id: string
+  photoUrl: string
 }
 
 // ---- Messages ----
@@ -166,6 +171,7 @@ export interface Post {
   groupId: number | null
   content: string
   imageUrl: string | null
+  authorPhotoUrl?: string | null
   pinned: boolean
   likeCount: number
   commentCount: number

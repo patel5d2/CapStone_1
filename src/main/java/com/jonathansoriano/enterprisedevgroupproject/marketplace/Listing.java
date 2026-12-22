@@ -1,3 +1,4 @@
+
 package com.jonathansoriano.enterprisedevgroupproject.marketplace;
 
 import jakarta.persistence.*;
@@ -56,11 +57,16 @@ public class Listing {
 
     private Long schoolId;
 
-    @ElementCollection
-    @CollectionTable(name = "listing_photo", joinColumns = @JoinColumn(name = "listing_id"))
-    @Column(name = "photo_url")
+    @OneToMany(
+            mappedBy = "listing",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @OrderBy("position ASC")
+    @lombok.ToString.Exclude
+    @lombok.EqualsAndHashCode.Exclude
     @Builder.Default
-    private List<String> photoUrls = new ArrayList<>();
+    private List<ListingImage> photos = new ArrayList<>();
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -73,6 +79,7 @@ public class Listing {
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
+
         if (status == null) {
             status = ListingStatus.AVAILABLE;
         }

@@ -43,7 +43,8 @@ export default defineConfig({
   // Once per run, before any worker starts: makes sure the Clerk test account the signed-in
   // suite uses exists and has its second factor, recreating it if it was deleted.
   globalSetup: signedIn ? './e2e/clerk-account.setup.ts' : undefined,
-  fullyParallel: true,
+  fullyParallel: false,
+  workers: process.env.CI ? 2 : 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
@@ -67,7 +68,7 @@ export default defineConfig({
     ...(signedIn
       ? [
           {
-            command: './mvnw --batch-mode spring-boot:run',
+            command: `${process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw'} --batch-mode spring-boot:run`,
             cwd: '..',
             url: 'http://localhost:8080/actuator/health',
             env: { CAMPUSBRIDGE_AUTH_REQUIRE_TWO_FACTOR: 'false', SPRING_PROFILES_ACTIVE: 'default' },

@@ -1,5 +1,6 @@
 package com.jonathansoriano.enterprisedevgroupproject.marketplace;
 
+import com.jonathansoriano.enterprisedevgroupproject.identity.Party;
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -13,6 +14,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 class ListingCategoryRulesTest {
+
+    private static final Party OWNER = new Party("user_category_test", "category@example.test");
 
     @Test
     void onlyBooksElectronicsAndOtherCanBeRented() {
@@ -36,15 +39,24 @@ class ListingCategoryRulesTest {
     @Test
     void create_RejectsFurnitureForRent_Http400_WithoutSaving() {
         ListingRepository repository = mock(ListingRepository.class);
-        ListingService service = new ListingService(repository,
-                mock(ListingFavoriteRepository.class), mock(ListingReportRepository.class));
+        ListingService service = new ListingService(
+                repository,
+                mock(ListingFavoriteRepository.class),
+                mock(ListingReportRepository.class),
+                mock(ListingImageRepository.class),
+                mock(ListingImageCleanupService.class)
+        );
+
         ListingRequest request = new ListingRequest();
         request.setTitle("Couch");
         request.setCategory(ListingCategory.FURNITURE);
         request.setListingType(ListingType.RENT);
 
-        ResponseStatusException thrown = assertThrows(ResponseStatusException.class,
-                () -> service.create(request, null));
+        ResponseStatusException thrown = assertThrows(
+                ResponseStatusException.class,
+                () -> service.create(request, OWNER)
+        );
+
         assertEquals(HttpStatus.BAD_REQUEST, thrown.getStatusCode());
         verifyNoInteractions(repository);
     }
