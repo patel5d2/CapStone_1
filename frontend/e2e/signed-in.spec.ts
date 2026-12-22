@@ -80,29 +80,38 @@ async function completeProfileIfRequired(page: Page) {
     exact: true,
   })
 
-  if (!(await heading.isVisible())) {
-    return
+  const newListingButton = page.getByRole('button', {
+    name: 'New listing',
+  }).first()
+
+  await Promise.race([
+    heading.waitFor({ state: 'visible' }),
+    newListingButton.waitFor({ state: 'visible' }),
+  ])
+
+  if (await heading.isVisible()) {
+    await page.getByLabel('School (required)').selectOption({
+      label: 'University of Cincinnati',
+    })
+
+    await page.getByLabel('Year of study (required)').selectOption('Junior')
+
+    await page.getByLabel('Major (required)').fill('Information Technology')
+
+    await page.getByLabel('City (required)').fill('Cincinnati')
+
+    await page.getByLabel('State (required)').selectOption({
+      label: 'Ohio',
+    })
+
+    await page.getByRole('button', {
+      name: 'Save profile',
+    }).click()
+
+    await expect(heading).toBeHidden({ timeout: 30000 })
   }
 
-  await page.getByLabel('School (required)').selectOption({
-    label: 'University of Cincinnati',
-  })
-
-  await page.getByLabel('Year of study (required)').selectOption('Junior')
-
-  await page.getByLabel('Major (required)').fill('Information Technology')
-
-  await page.getByLabel('City (required)').fill('Cincinnati')
-
-  await page.getByLabel('State (required)').selectOption({
-    label: 'Ohio',
-  })
-
-  await page.getByRole('button', {
-    name: 'Save profile',
-  }).click()
-
-  await expect(heading).toBeHidden({ timeout: 30000 })
+  await expect(newListingButton).toBeVisible({ timeout: 30000 })
 }
 /** Wait for the marketplace's primary action to be rendered. */
 async function openMarketplace(page: Page) {
