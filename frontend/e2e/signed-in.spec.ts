@@ -73,6 +73,37 @@ async function signIn(page: Page) {
   await page.waitForFunction(() => (window as unknown as { Clerk?: { user: unknown } }).Clerk?.user != null,)
   await page.waitForFunction(() => (window as unknown as { Clerk?: { session: unknown } }).Clerk?.session != null,)
 }
+/** Complete first-time CampusBridge onboarding when the E2E account requires it. */
+async function completeProfileIfRequired(page: Page) {
+  const heading = page.getByRole('heading', {
+    name: 'Complete your profile',
+    exact: true,
+  })
+
+  if (!(await heading.isVisible())) {
+    return
+  }
+
+  await page.getByLabel('School (required)').selectOption({
+    label: 'University of Cincinnati',
+  })
+
+  await page.getByLabel('Year of study (required)').selectOption('Junior')
+
+  await page.getByLabel('Major (required)').fill('Information Technology')
+
+  await page.getByLabel('City (required)').fill('Cincinnati')
+
+  await page.getByLabel('State (required)').selectOption({
+    label: 'Ohio',
+  })
+
+  await page.getByRole('button', {
+    name: 'Save profile',
+  }).click()
+
+  await expect(heading).toBeHidden({ timeout: 30000 })
+}
 /** Wait for the marketplace's primary action to be rendered. */
 async function openMarketplace(page: Page) {
   await page.goto('/marketplace')
@@ -221,6 +252,10 @@ function acceptNextBrowserDialog(page: Page) {
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await signIn(page)
+
+  // Ensure the account has completed onboarding before running signed-in tests.
+  await page.goto('/marketplace')
+  await completeProfileIfRequired(page)
 })
 
 test('profile: a signed-in student can open and save their profile', async ({ page }) => {
