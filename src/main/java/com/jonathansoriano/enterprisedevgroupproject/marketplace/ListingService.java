@@ -6,6 +6,9 @@ import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingImag
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingRequest;
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ListingResponse;
 import com.jonathansoriano.enterprisedevgroupproject.marketplace.dto.ReportRequest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,6 +30,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class ListingService {
+
+    private static final int LISTING_PAGE_SIZE = 50;
 
     private final ListingRepository listingRepository;
     private final ListingFavoriteRepository favoriteRepository;
@@ -58,15 +63,44 @@ public class ListingService {
             String keyword,
             Party requester) {
 
-        List<Listing> listings = listingRepository.search(
-                category, listingType, status, schoolId, courseCode, keyword
+        Pageable pageable = PageRequest.of(0, LISTING_PAGE_SIZE);
+
+        long start = System.nanoTime();
+
+        Page<Listing> page = listingRepository.search(
+                category,
+                listingType,
+                status,
+                schoolId,
+                courseCode,
+                keyword,
+                pageable
+        );
+
+        System.out.println(
+                "MARKETPLACE SEARCH: repository returned "
+                        + page.getNumberOfElements()
+                        + " of " + page.getTotalElements()
+                        + " listings in "
+                        + ((System.nanoTime() - start) / 1_000_000)
+                        + " ms"
         );
 
         Set<Long> favoritedIds = favoritedListingIds(requester);
 
-        return listings.stream()
+        long mappingStart = System.nanoTime();
+
+        List<ListingResponse> result = page.getContent().stream()
                 .map(listing -> toResponse(listing, favoritedIds))
                 .collect(Collectors.toList());
+
+        System.out.println(
+                "MARKETPLACE SEARCH: DTO mapping completed in "
+                        + ((System.nanoTime() - mappingStart) / 1_000_000)
+                        + " ms"
+        );
+
+        return result;
     }
 
     @Transactional(readOnly = true)
@@ -77,13 +111,40 @@ public class ListingService {
 
     @Transactional(readOnly = true)
     public List<ListingResponse> myListings(Party seller) {
+        Pageable pageable = PageRequest.of(0, LISTING_PAGE_SIZE);
+
+        long start = System.nanoTime();
+
+        Page<Listing> page =
+                listingRepository.findBySellerSubjectOrderByCreatedAtDesc(
+                        seller.subject(),
+                        pageable
+                );
+
+        System.out.println(
+                "MY LISTINGS: repository returned "
+                        + page.getNumberOfElements()
+                        + " of " + page.getTotalElements()
+                        + " listings in "
+                        + ((System.nanoTime() - start) / 1_000_000)
+                        + " ms"
+        );
+
+        long mappingStart = System.nanoTime();
+
         Set<Long> favoritedIds = favoritedListingIds(seller);
 
-        return listingRepository
-                .findBySellerSubjectOrderByCreatedAtDesc(seller.subject())
-                .stream()
+        List<ListingResponse> result = page.getContent().stream()
                 .map(listing -> toResponse(listing, favoritedIds))
                 .collect(Collectors.toList());
+
+        System.out.println(
+                "MY LISTINGS: DTO mapping completed in "
+                        + ((System.nanoTime() - mappingStart) / 1_000_000)
+                        + " ms"
+        );
+
+        return result;
     }
 
     @Transactional(readOnly = true)

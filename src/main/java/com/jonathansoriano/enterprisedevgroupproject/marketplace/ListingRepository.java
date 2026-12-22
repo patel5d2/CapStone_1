@@ -1,15 +1,18 @@
+
 package com.jonathansoriano.enterprisedevgroupproject.marketplace;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import java.util.List;
 
 public interface ListingRepository extends JpaRepository<Listing, Long> {
 
-    List<Listing> findBySellerSubjectOrderByCreatedAtDesc(String sellerSubject);
+    Page<Listing> findBySellerSubjectOrderByCreatedAtDesc(String sellerSubject, Pageable pageable);
 
     /** Binds the caller's subject to listings they posted while known only by address. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -31,12 +34,13 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
                    OR LOWER(l.description) LIKE CONCAT('%', LOWER(CAST(:keyword AS string)), '%'))
             ORDER BY l.createdAt DESC
             """)
-    List<Listing> search(
+    Page<Listing> search(
             @Param("category") ListingCategory category,
             @Param("listingType") ListingType listingType,
             @Param("status") ListingStatus status,
             @Param("schoolId") Long schoolId,
             @Param("courseCode") String courseCode,
-            @Param("keyword") String keyword
+            @Param("keyword") String keyword,
+            Pageable pageable
     );
 }

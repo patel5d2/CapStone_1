@@ -43,7 +43,8 @@ export default defineConfig({
   // Once per run, before any worker starts: makes sure the Clerk test account the signed-in
   // suite uses exists and has its second factor, recreating it if it was deleted.
   globalSetup: signedIn ? './e2e/clerk-account.setup.ts' : undefined,
-  fullyParallel: true,
+  fullyParallel: false,
+  workers: process.env.CI ? 2 : 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
